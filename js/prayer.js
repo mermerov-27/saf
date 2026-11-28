@@ -203,6 +203,6 @@ export function fmtDur(ms) {
 export function hijri(date) {
   try {
     return new Intl.DateTimeFormat('tr-TR-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })
-      .format(date).replace(/\s?(AH|Hicri|H\.?)$/i, '') + ' h.';
+      .format(date).replace(/^\s*Hicri\s*/i, '').replace(/\s?(AH|Hicri|H\.?)$/i, '') + ' h.';
   } catch { return ''; }
 }
