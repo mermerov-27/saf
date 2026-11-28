@@ -1,0 +1,9 @@
+// Saf uygulamasının Firebase bağlantısı (bu bilgiler herkese açık olabilir; verileri Firestore kuralları korur).
+export const firebaseConfig = {
+  apiKey: 'AIzaSyCf2W9ZJ6NO0fbKe9iabL77zf7N9dN1f2s',
+  authDomain: 'saf-uygulama-56f77.firebaseapp.com',
+  projectId: 'saf-uygulama-56f77',
+  storageBucket: 'saf-uygulama-56f77.firebasestorage.app',
+  messagingSenderId: '995293078975',
+  appId: '1:995293078975:web:d9ce6b879d35ca1657ed0a',
+};

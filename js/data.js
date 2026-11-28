@@ -1,0 +1,66 @@
+// Uygulamanın sabit içerikleri: görevler, rozetler, seviyeler, mesajlar.
+
+export const TASKS = {
+  kuran: { em: '📖', name: 'Kuran', label: 'Kuran okudum', past: 'Kuran okudu' },
+  kitap: { em: '📚', name: 'Kitap', label: 'Kitap okudum', past: 'kitap okudu' },
+  spor: { em: '🏃', name: 'Spor', label: 'Spor yaptım', past: 'spor yaptı' },
+  zikir: { em: '📿', name: 'Zikir', label: 'Zikir çektim', past: 'zikir çekti' },
+  iyilik: { em: '🤲', name: 'İyilik', label: 'Bir iyilik yaptım', past: 'bir iyilik yaptı' },
+  su: { em: '💧', name: 'Su', label: 'Yeterince su içtim', past: 'yeterince su içti' },
+};
+
+export const AVATARS = ['🌙', '🌿', '🌸', '🦁', '🕊️', '🌳', '⭐', '🌹', '🐎', '🦅', '🌻', '🐢', '🍁', '🦋', '🐝', '🌾'];
+
+export const LEVELS = [
+  { xp: 0, name: 'Tohum', em: '🌰' },
+  { xp: 100, name: 'Filiz', em: '🌱' },
+  { xp: 300, name: 'Fidan', em: '🪴' },
+  { xp: 700, name: 'Genç ağaç', em: '🌿' },
+  { xp: 1500, name: 'Ağaç', em: '🌳' },
+  { xp: 3000, name: 'Ulu ağaç', em: '🌲' },
+  { xp: 6000, name: 'Çınar', em: '🍁' },
+];
+
+export function levelOf(xp = 0) {
+  let i = 0;
+  for (let k = 0; k < LEVELS.length; k++) if (xp >= LEVELS[k].xp) i = k;
+  const cur = LEVELS[i], next = LEVELS[i + 1];
+  return { i, n: i + 1, ...cur, next, pct: next ? (xp - cur.xp) / (next.xp - cur.xp) : 1 };
+}
+
+export const XP = { onTime: 10, kaza: 5, fullDay: 25, task: 5 };
+
+export const BADGES = [
+  { id: 'ilk', em: '🌱', name: 'İlk adım', desc: 'İlk namazını işaretle', goal: 1, val: (s) => s.prayers },
+  { id: 'tamgun', em: '🕌', name: 'Tam gün', desc: 'Bir günde 5 vakti tamamla', goal: 1, val: (s) => s.fullDays },
+  { id: 'cemaat', em: '🤝', name: 'Cemaat', desc: 'Bir gruba katıl ya da grup kur', goal: 1, val: (s, me) => (me.groups || []).length },
+  { id: 'sabah7', em: '🌅', name: 'Sabah yıldızı', desc: '7 sabah namazını vaktinde kıl', goal: 7, val: (s) => s.sabahOnTime },
+  { id: 'seri7', em: '🔥', name: 'Yedi gün', desc: '7 gün üst üste 5 vakit', goal: 7, val: (s) => s.bestStreak },
+  { id: 'gonul', em: '💚', name: 'Gönül dostu', desc: 'Arkadaşlarına 10 kez "Kabul olsun" de', goal: 10, val: (s) => s.kudos },
+  { id: 'kuran10', em: '📖', name: 'Kuran dostu', desc: '10 gün Kuran oku', goal: 10, val: (s) => s.kuran },
+  { id: 'kitap10', em: '📚', name: 'Kitap kurdu', desc: '10 gün kitap oku', goal: 10, val: (s) => s.kitap },
+  { id: 'spor10', em: '💪', name: 'Dinç beden', desc: '10 gün spor yap', goal: 10, val: (s) => s.spor },
+  { id: 'hatir', em: '🔔', name: 'Hatırlatıcı', desc: '5 kez hatırlatma gönder', goal: 5, val: (s) => s.nudges },
+  { id: 'vakit50', em: '⏳', name: 'Vakit bekçisi', desc: '50 namazı vaktinde kıl', goal: 50, val: (s) => s.onTime },
+  { id: 'yuz', em: '💯', name: 'Yüz vakit', desc: 'Toplam 100 vakit kıl', goal: 100, val: (s) => s.prayers },
+  { id: 'seri30', em: '🌙', name: 'Bir ay', desc: '30 gün üst üste 5 vakit', goal: 30, val: (s) => s.bestStreak },
+  { id: 'sabah30', em: '🌄', name: 'Seher vakti', desc: '30 sabah namazını vaktinde kıl', goal: 30, val: (s) => s.sabahOnTime },
+  { id: 'seri40', em: '✨', name: 'Kırk gün', desc: '40 gün üst üste 5 vakit', goal: 40, val: (s) => s.bestStreak },
+  { id: 'bin', em: '🏛️', name: 'Bin vakit', desc: 'Toplam 1000 vakit kıl', goal: 1000, val: (s) => s.prayers },
+];
+
+export const NUDGES = [
+  'Namaz vakti geldi, hadi! 🕌',
+  'Seni saflarda bekliyoruz 🤲',
+  'Bugün Kuran okudun mu? 📖',
+  'Serini bozma, az kaldı! 🔥',
+  'Seni düşündüm, Allah kabul etsin 💚',
+];
+
+export const EVENT_TYPES = [
+  ['🕌', 'Cemaat'], ['📖', 'Hatim'], ['💬', 'Sohbet'], ['🍽️', 'Yemek'], ['🏃', 'Spor'], ['⭐', 'Diğer'],
+];
+
+export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+export const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+export const DOW = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];

@@ -1,0 +1,17 @@
+{
+  "name": "Saf · Birlikte, vaktinde",
+  "short_name": "Saf",
+  "description": "Ailen ve arkadaşlarınla 5 vakit namazı ve günlük rutinlerini birlikte takip et.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5EFDF",
+  "theme_color": "#0E4D3C",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
