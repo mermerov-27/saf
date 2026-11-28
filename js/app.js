@@ -808,7 +808,7 @@ function renderCalendar(scr) {
     } else if (t.dataset.act === 'addEv') openEventForm(S.calSel);
     else if (t.dataset.del) {
       const [gid, id] = t.dataset.del.split('/');
-      confirmSheet('Etkinlik silinsin mi?', 'Sil', async () => { await S.store.deleteDoc(`groups/${gid}/events/${id}`); toast('Etkinlik silindi', '🗑️'); });
+      confirmSheet('Etkinlik silinsin mi?', 'Sil', async () => { await S.store.deleteDoc(`groups/${gid}/events/${id}`); S.store.deleteDoc(`groups/${gid}/feed/${S.uid}_ev_${id}`).catch(() => {}); toast('Etkinlik silindi', '🗑️'); });
     }
   };
 }
@@ -833,8 +833,8 @@ function openEventForm(date) {
     if (!d) { $('#ed', sh).focus(); return; }
     const gid = $('#eg', sh).value;
     $('#esave', sh).disabled = true;
-    await S.store.addDoc(`groups/${gid}/events`, { title, date: d, time: $('#eh', sh).value || '', em, note: $('#en', sh).value.trim(), by: S.uid, at: Date.now() });
-    S.store.setDoc(`groups/${gid}/feed/${S.uid}_ev_${Date.now()}`, { uid: S.uid, at: Date.now(), type: 'event', title }, false);
+    const eid = await S.store.addDoc(`groups/${gid}/events`, { title, date: d, time: $('#eh', sh).value || '', em, note: $('#en', sh).value.trim(), by: S.uid, at: Date.now() });
+    S.store.setDoc(`groups/${gid}/feed/${S.uid}_ev_${eid}`, { uid: S.uid, at: Date.now(), type: 'event', title }, false);
     close(sh);
     S.calSel = d;
     const dd = parseYmd(d);
