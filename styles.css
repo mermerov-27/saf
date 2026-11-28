@@ -378,3 +378,56 @@ h3 { font-size: 1.15rem; }
   #app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); background: rgba(245,239,223,.6); }
 }
 [hidden] { display: none !important; }
+
+/* ---------- SEVİYE YOLCULUĞU */
+button.pill { border: 0; cursor: pointer; }
+.mlvl { display: block; font-size: .8rem; font-weight: 700; color: var(--goldd); margin-top: 1px; }
+button.lvl-card { display: block; width: calc(100% - 28px); text-align: left; color: #FBF7EC; }
+.lvl-go { margin-top: 8px; font-weight: 800; color: var(--gold2); }
+.mlvl-card { display: block; width: 100%; text-align: left; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: var(--z8); color: #FBF7EC; }
+.mlvl-card .small { display: block; }
+.mlvl-card .lvl-bar { display: block; margin: 8px 0; }
+.mlvl-card b { color: var(--gold2); }
+.sheet.tall { height: 92vh; max-height: 92vh; }
+.jsum { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 20px; background: var(--z8); color: #FBF7EC; }
+.jsum .medal { flex: none; width: 64px; height: 64px; }
+.jsum > div { flex: 1; min-width: 0; }
+.jsum-name { font-family: var(--f-display); font-size: 1.4rem; display: block; line-height: 1.1; }
+.jtotal { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 2px 0; font-weight: 700; color: var(--ink2); }
+.jtotal b { font-family: var(--f-display); font-size: 1.3rem; color: var(--goldd); }
+.jpath { position: relative; margin: 8px 0 0; padding: 18px 0 10px; }
+.jsvg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.jroad { fill: none; stroke: var(--line); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 2 13; }
+.jdone { fill: none; stroke: var(--gold); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 2px 4px rgba(201,161,74,.45)); }
+.jstop { position: relative; display: flex; align-items: center; gap: 10px; min-height: 124px; }
+.jstop + .jstop { margin-top: 46px; }
+.jstop.l { flex-direction: row; padding-left: 8%; }
+.jstop.r { flex-direction: row-reverse; padding-right: 8%; text-align: right; }
+.jnode { position: relative; flex: none; width: 80px; height: 80px; display: grid; place-items: center; z-index: 1; }
+.jnode .medal { width: 62px; height: 62px; }
+.jnode .medal .me { font-size: 1.6rem; }
+.jstop.cur .jnode .medal { width: 80px; height: 80px; }
+.jstop.cur .jnode .medal .me { font-size: 2.1rem; }
+.jstop.lock .jnode .medal { filter: grayscale(1); opacity: .4; }
+.jring { position: absolute; inset: -4px; border-radius: 50%; border: 3px solid var(--gold); animation: jpulse 1.8s ease-out infinite; }
+@keyframes jpulse { 0% { transform: scale(.85); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+.jlabel { display: flex; flex-direction: column; min-width: 0; max-width: 60%; position: relative; z-index: 1; background: var(--bg); padding: 6px 10px; border-radius: 14px; box-shadow: 0 0 0 6px var(--bg); }
+.jstop.r .jlabel { align-items: flex-end; }
+.jlv { font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+.jlabel b { font-family: var(--f-display); font-size: 1.2rem; line-height: 1.1; }
+.jxp { font-size: .85rem; color: var(--ink2); font-weight: 700; }
+.jinfo { font-size: .82rem; color: var(--ink3); }
+.jstop.past .jinfo { color: var(--z6); font-weight: 700; }
+.jstop.cur .jlabel b { color: var(--z8); font-size: 1.4rem; }
+.jstop.cur .jinfo { color: var(--goldd); font-weight: 800; }
+.jstop.lock .jlabel b { color: var(--ink2); }
+.jppl { display: flex; margin-top: 6px; }
+.jstop.r .jppl { flex-direction: row-reverse; }
+.javatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 1.05rem; background: var(--z1); border: 2px solid var(--bg); margin-right: -8px; }
+.jstop.r .javatar { margin-right: 0; margin-left: -8px; }
+.javatar.me { background: #F3E6C2; border-color: var(--gold); }
+.javatar.focus { border-color: var(--z6); box-shadow: 0 0 0 3px rgba(23,128,95,.25); }
+.javatar.more { font-size: .72rem; font-weight: 800; color: var(--ink2); }
+.jnames { font-size: .75rem; color: var(--ink2); margin-top: 3px; }
+.jhow .setrow { padding: 11px 14px; }
+.jhow b { color: var(--z6); }

@@ -339,6 +339,7 @@ function renderHome(scr, unread) {
     $('#tasks', scr).addEventListener('click', onTaskTap);
     $('#editTasks', scr).onclick = openTasksSheet;
     $('#inboxBtn', scr).onclick = openInbox;
+    $('#stripChips', scr).onclick = (e) => { if (e.target.closest('[data-journey]')) openJourney(); };
   }
   updateHome(unread);
 }
@@ -412,7 +413,7 @@ function updateHome(unread = S.inbox.filter((m) => !m.read).length) {
   $('#stripTitle', scr).textContent = n === 5 ? 'Maşallah, bugün tamam!' : n === 0 ? 'Güne bir vakitle başla' : `${5 - n} vakit kaldı`;
   const lv = levelOf(S.me.xp);
   const sk = streakOf(S.me);
-  $('#stripChips', scr).innerHTML = `<span class="pill fire">🔥 ${sk} gün seri</span><span class="pill gold">${lv.em} ${esc(lv.name)} · ${S.me.xp || 0} XP</span>`;
+  $('#stripChips', scr).innerHTML = `<span class="pill fire">🔥 ${sk} gün seri</span><button class="pill gold" data-journey aria-label="Seviye yolculuğunu aç">${lv.em} ${esc(lv.name)} · ${fmtXp(S.me.xp)} XP ›</button>`;
 
   const tdone = day.t || {}, amts = day.a || {};
   const capLeft = XP.taskCap - taskXpToday(day);
@@ -784,6 +785,98 @@ function openTaskForm(k, after) {
   };
 }
 
+// ---------------- SEVİYE YOLCULUĞU
+const fmtXp = (n) => Number(n || 0).toLocaleString('tr-TR');
+function journeyPeople() {
+  const uids = new Set([S.uid]);
+  for (const g of Object.values(S.groups)) (g.members || []).forEach((u) => uids.add(u));
+  return [...uids].map((u) => ({ u, p: u === S.uid ? S.me : S.profiles[u] })).filter((x) => x.p?.name);
+}
+
+// Tohumdan asırlık çınara uzanan yol. Cemaattekiler bulundukları durakta avatarlarıyla görünür.
+function openJourney(focus = S.uid) {
+  sfx.tap();
+  const me = S.me;
+  const xp = me.xp || 0;
+  const lv = levelOf(xp);
+  const top = LEVELS[LEVELS.length - 1];
+  const total = Math.min(100, Math.round((100 * xp) / top.xp));
+  const byLv = {};
+  for (const x of journeyPeople()) (byLv[levelOf(x.p.xp).i] ||= []).push(x);
+  const fp = focus === S.uid ? me : S.profiles[focus];
+  const focusLv = levelOf(fp?.xp).i;
+
+  const stops = LEVELS.map((L, i) => ({ L, i })).reverse().map(({ L, i }) => {
+    const st = i < lv.i ? 'past' : i === lv.i ? 'cur' : 'lock';
+    const ppl = (byLv[i] || []).sort((a, b) => (a.u === S.uid ? -1 : b.u === S.uid ? 1 : (b.p.xp || 0) - (a.p.xp || 0)));
+    const av = ppl.slice(0, 5).map((x) => `<span class="javatar ${x.u === S.uid ? 'me' : ''} ${x.u === focus && focus !== S.uid ? 'focus' : ''}" title="${esc(x.p.name)}">${esc(x.p.avatar || '🙂')}</span>`).join('')
+      + (ppl.length > 5 ? `<span class="javatar more">+${ppl.length - 5}</span>` : '');
+    const names = ppl.slice(0, 3).map((x) => (x.u === S.uid ? 'Sen' : esc(x.p.name))).join(', ') + (ppl.length > 3 ? ` ve ${ppl.length - 3} kişi` : '');
+    const info = st === 'past' ? 'Geçildi ✓'
+      : st === 'cur' ? (lv.next ? `Buradasın · ${fmtXp(lv.next.xp - xp)} XP kaldı` : 'Zirvedesin, maşallah!')
+      : `🔒 ${fmtXp(L.xp - xp)} XP sonra`;
+    return `<div class="jstop ${st} ${i % 2 ? 'r' : 'l'}" data-i="${i}">
+      <div class="jnode"><span class="medal">${medalSvg(st === 'cur' ? 80 : 62)}<span class="me">${L.em}</span></span>${st === 'cur' ? '<span class="jring"></span>' : ''}</div>
+      <div class="jlabel"><span class="jlv">Seviye ${i + 1}</span><b>${esc(L.name)}</b><span class="jxp">${i === 0 ? 'Başlangıç' : `${fmtXp(L.xp)} XP`}</span><span class="jinfo">${info}</span>
+        ${av ? `<div class="jppl">${av}</div><div class="jnames">${names}</div>` : ''}</div>
+    </div>`;
+  }).join('');
+
+  const sh = sheet(`
+    <h2>Yolculuğun</h2>
+    <p class="muted small" style="margin-top:-6px">Tohumdan asırlık çınara, her vakit bir adım.</p>
+    <div class="jsum">
+      <span class="medal">${medalSvg(64)}<span class="me">${lv.em}</span></span>
+      <div><div class="small" style="opacity:.8">Seviye ${lv.n}/${LEVELS.length}</div><b class="jsum-name">${esc(lv.name)}</b>
+        <div class="lvl-bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></div>
+        <div class="small">${lv.next ? `${fmtXp(xp)} / ${fmtXp(lv.next.xp)} XP · ${esc(lv.next.name)} seviyesine ${fmtXp(lv.next.xp - xp)} XP kaldı` : `${fmtXp(xp)} XP · En yüksek seviyedesin`}</div></div>
+    </div>
+    <div class="jtotal"><span>Asırlık çınara yolculuğun</span><b>%${total}</b></div>
+    <div class="jpath" id="jpath"><svg class="jsvg" id="jsvg" aria-hidden="true"></svg>${stops}</div>
+    <p class="small muted" style="text-align:center;margin:4px 0 18px">${Object.keys(byLv).length > 1 || (byLv[lv.i] || []).length > 1 ? 'Avatarlar, cemaatindekilerin yolculukta nerede olduğunu gösterir.' : 'Bir gruba katıldığında cemaatindekileri de bu yolda görürsün.'}</p>
+    <h3 style="margin:0 0 8px">XP nasıl kazanılır?</h3>
+    <div class="settings flush jhow">
+      <div class="setrow"><span>🕌 Vaktinde kılınan namaz</span><b>+${XP.onTime}</b></div>
+      <div class="setrow"><span>⏳ Kaza namaz</span><b>+${XP.kaza}</b></div>
+      <div class="setrow"><span>✨ Tam gün (5 vakit)</span><b>+${XP.fullDay}</b></div>
+      <div class="setrow"><span>📖 Yan görev <span class="small muted">(günde en fazla ${XP.taskCap})</span></span><b>+${XP.task}</b></div>
+    </div>
+    <p class="small muted" style="margin:10px 0 0">Düzenli bir kullanıcı günde 60-100 XP toplar ve asırlık çınara yaklaşık bir yılda ulaşır.</p>`);
+  sh.classList.add('tall');
+
+  // Yolu duraklar yerleştikten sonra çiz: kesik çizgili tüm yol + altın renkli kat edilen kısım.
+  requestAnimationFrame(() => {
+    const path = $('#jpath', sh), svg = $('#jsvg', sh);
+    if (!path) return;
+    const box = path.getBoundingClientRect();
+    const pts = LEVELS.map((_, i) => {
+      const r = $(`.jstop[data-i="${i}"] .jnode`, sh).getBoundingClientRect();
+      return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+    });
+    const seg = (a, b) => { const my = (a[1] + b[1]) / 2; return ` C ${a[0]} ${my}, ${b[0]} ${my}, ${b[0]} ${b[1]}`; };
+    const build = (n) => pts.slice(0, n).reduce((d, p, i) => (i ? d + seg(pts[i - 1], p) : `M ${p[0]} ${p[1]}`), '');
+    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+    svg.setAttribute('width', box.width); svg.setAttribute('height', box.height);
+    const upto = Math.min(LEVELS.length, lv.i + 2);
+    svg.innerHTML = `<path class="jroad" d="${build(LEVELS.length)}"/><path class="jdone" id="jdone" d="${build(upto)}"/>`;
+    const done = $('#jdone', svg);
+    const full = done.getTotalLength();
+    let len = full;
+    if (lv.next) {
+      const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      tmp.setAttribute('d', build(lv.i + 1)); svg.appendChild(tmp);
+      const a = lv.i ? tmp.getTotalLength() : 0;
+      tmp.remove();
+      len = a + (full - a) * lv.pct;
+    }
+    done.style.strokeDasharray = `${len} ${full + 10}`;
+    done.style.strokeDashoffset = len;
+    requestAnimationFrame(() => { done.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(.3,.8,.3,1) .2s'; done.style.strokeDashoffset = 0; });
+    const fr = $(`.jstop[data-i="${focusLv}"]`, sh).getBoundingClientRect(), sr = sh.getBoundingClientRect();
+    sh.scrollTop += fr.top - sr.top - sh.clientHeight / 2 + fr.height / 2;
+  });
+}
+
 // ---------------- AKIŞ
 function post(id, data) {
   for (const gid of S.me.groups || []) S.store.setDoc(`groups/${gid}/feed/${id}`, { uid: S.uid, at: Date.now(), ...data }, false).catch(() => {});
@@ -834,7 +927,7 @@ function renderPeople(scr) {
         const tasks = Object.keys(d.t || {}).filter((k) => taskVisible(k, u, p)).map((k) => esc(taskCfg(k, p)?.em || '')).join('');
         return `<button class="mrow" data-u="${esc(u)}">
           <span class="avatar">${esc(p?.avatar || '🙂')}<span class="lvl">${lv.n}</span></span>
-          <span><span class="mname">${esc(p?.name || '…')} ${u === S.uid ? '<span class="me">(sen)</span>' : ''}</span>
+          <span><span class="mname">${esc(p?.name || '…')} ${u === S.uid ? '<span class="me">(sen)</span>' : ''}</span><span class="mlvl">${lv.em} ${esc(lv.name)}</span>
             <span class="marches" aria-label="${d.count || 0} vakit">${arches}</span><span class="mtasks">${tasks}</span></span>
           <span class="mside"><span class="streak">🔥 ${streakOf(p)}</span><br><span class="small muted">${d.count || 0}/5</span></span>
         </button>`;
@@ -899,13 +992,19 @@ function openMember(u) {
   const sh = sheet(`
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">
       <span class="avatar lg">${esc(p?.avatar)}</span>
-      <div><h2 style="margin:0">${esc(p?.name)}</h2><div class="muted">${lv.em} ${esc(lv.name)} · ${p?.xp || 0} XP · 🔥 ${streakOf(p)} gün</div></div>
+      <div><h2 style="margin:0">${esc(p?.name)}</h2><div class="muted">${lv.em} ${esc(lv.name)} · ${fmtXp(p?.xp)} XP · 🔥 ${streakOf(p)} gün</div></div>
     </div>
+    <button class="mlvl-card" data-journey>
+      <span class="small">Seviye ${lv.n}/${LEVELS.length}${lv.next ? ` · ${esc(lv.next.name)} seviyesine ${fmtXp(lv.next.xp - (p?.xp || 0))} XP` : ' · Zirvede'}</span>
+      <span class="lvl-bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span>
+      <span class="small"><b>Yolculuktaki yerini gör ›</b></span>
+    </button>
     <div class="settings">${rows}<div class="setrow"><span><b>Yan görevler</b></span><span class="sv">${esc(tasks)}</span></div></div>
     ${u !== S.uid ? `<h3 style="margin:18px 0 8px">Hatırlat ya da moral ver</h3>
     <div class="msg-list">${NUDGES.map((n, i) => `<button class="opt" data-n="${i}" style="text-align:left">${esc(n)}</button>`).join('')}</div>` : ''}
   `);
   sh.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-journey]')) { close(sh); openJourney(u); return; }
     const b = e.target.closest('[data-n]');
     if (!b) return;
     const k = `saf:nudge:${u}`;
@@ -1108,12 +1207,13 @@ function renderProfile(scr) {
   const taskSum = [...STD_TASKS, ...Object.keys(LEGACY_TASKS), ...Object.keys(me.customTasks || {})].reduce((a, k) => a + (st[k] || 0), 0);
   scr.innerHTML = `
     <div class="profile-head"><span class="avatar lg">${esc(me.avatar)}</span><div><h1>${esc(me.name)}</h1><div class="muted">${esc(me.city || 'İstanbul')}${S.store.mode === 'demo' ? ' · demo' : ''}</div></div></div>
-    <div class="lvl-card">
-      <div class="small" style="opacity:.8">Seviye ${lv.n}</div>
+    <button class="lvl-card" data-journey>
+      <div class="small" style="opacity:.8">Seviye ${lv.n}/${LEVELS.length}</div>
       <div class="lname">${lv.em} ${esc(lv.name)}</div>
       <div class="lvl-bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></div>
-      <div class="small">${lv.next ? `${me.xp || 0} / ${lv.next.xp} XP · ${esc(lv.next.name)} seviyesine ${lv.next.xp - (me.xp || 0)} XP kaldı` : `${me.xp} XP · En yüksek seviyedesin`}</div>
-    </div>
+      <div class="small">${lv.next ? `${fmtXp(me.xp)} / ${fmtXp(lv.next.xp)} XP · ${esc(lv.next.name)} seviyesine ${fmtXp(lv.next.xp - (me.xp || 0))} XP kaldı` : `${fmtXp(me.xp)} XP · En yüksek seviyedesin`}</div>
+      <div class="lvl-go">Yolculuğu gör ›</div>
+    </button>
     <div class="stats">
       <div class="stat"><b>${st.prayers || 0}</b><span>Toplam vakit</span></div>
       <div class="stat"><b>%${onTimePct}</b><span>Vaktinde kılınan</span></div>
@@ -1140,6 +1240,7 @@ function renderProfile(scr) {
       <button class="setrow" data-s="out"><span style="color:var(--rose)">${S.store.mode === 'demo' ? 'Demo verilerini sıfırla' : 'Çıkış yap'}</span><span></span></button>
     </div></div><div style="height:24px"></div>`;
   scr.onclick = (e) => {
+    if (e.target.closest('[data-journey]')) { openJourney(); return; }
     const b = e.target.closest('[data-b]');
     if (b) {
       const bd = BADGES.find((x) => x.id === b.dataset.b);
@@ -1268,14 +1369,14 @@ function nextCelebration() {
   } else if (c.kind === 'level') {
     inner = `<div class="small" style="opacity:.8">Seviye atladın</div>
       <div class="big-medal">${medalSvg(160)}<span class="me">${c.level.em}</span></div>
-      <h2>${esc(c.level.name)}</h2><p>Emeklerin büyüyor. Böyle devam!</p><button class="btn gold">Devam et</button>`;
+      <h2>${esc(c.level.name)}</h2><p>Emeklerin büyüyor. Böyle devam!</p><button class="btn gold">Yolculuğu gör</button>`;
     sfx.levelUp(); buzz([30, 50, 80]);
     setTimeout(() => confetti({ n: 110 }), 200);
     post(`${S.uid}_level_${c.level.xp}`, { type: 'level', name: c.level.name, em: c.level.em });
   }
   el.innerHTML = `<div class="rays"></div><div class="inner">${inner}</div>`;
   document.body.appendChild(el);
-  const done = () => { el.remove(); setTimeout(nextCelebration, 250); };
+  const done = () => { el.remove(); if (c.kind === 'level' && !cq.length) setTimeout(() => openJourney(), 250); else setTimeout(nextCelebration, 250); };
   $('.btn', el).onclick = done;
   setTimeout(() => $('.btn', el)?.focus(), 400);
 }

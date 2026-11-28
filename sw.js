@@ -1,5 +1,5 @@
 // Uygulama dosyalarını önbelleğe alır: internet zayıfken de açılır.
-const CACHE = 'saf-v4';
+const CACHE = 'saf-v5';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/prayer.js', 'js/sound.js', 'js/fx.js', 'js/store.js', 'js/data.js', 'js/demo.js', 'js/firebase-config.js',

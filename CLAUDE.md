@@ -34,7 +34,7 @@ Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulam
 - `js/sound.js`: Tüm sesler Web Audio ile cihazda üretilir (ses dosyası yok). Ayrıca titreşim.
 - `js/fx.js`: Altın sekiz köşeli yıldız parçacıkları, konfeti, "+10 XP" yazısı.
 - `js/demo.js`: Demo modu için örnek aile verisi. Canlıda kullanılmıyor.
-- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v4`).
+- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v5`).
 - `manifest.webmanifest`, `icons/`: Ana ekrana ekleme (PWA).
 - `firestore.rules`: Firestore güvenlik kuralları (konsoldakinin kopyası).
 - Firebase kurulum rehberi ve proje kararları claude.ai'daki "RUTİN UYGULAMASI" projesinde de duruyor.
@@ -51,7 +51,8 @@ Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulam
 ## Oyunlaştırma
 - **XP:** vaktinde 10, kaza 5, tam gün +25, yan görev 5. Yan görevlerden günde en fazla 25 XP (`XP.taskCap`); sınırdan sonra işaretlenen görev kaydedilir ama 0 XP alır.
 - **Yan görevler:** 3 standart görev (Kuran: sayfa, Hadis: adet, Kitap: sayfa) herkese açık gelir, gizlenebilir. Birimi, hedefi ve paylaşımı değiştirilebilir. En fazla 8 kişisel görev eklenebilir (birim: yok, sayfa, dakika, adet, kez ya da kullanıcının yazdığı). Birimsiz görev tek dokunuşla, birimli görev miktar penceresiyle işaretlenir. Hedefe ulaşınca kart altın olur. Paylaşıma kapalı görev akışa düşmez ve başkalarının ekranında gösterilmez. Silinen kişisel görev `archived: true` olur, geçmiş kayıtları bozulmasın diye tanımı silinmez. Eski görevler (spor, zikir, iyilik, su) `LEGACY_TASKS` içinde sadece geçmiş kayıtlar için duruyor. "Dinç beden" rozeti kalktı, yerine "Hadis dostu" geldi.
-- **Seviyeler:** Tohum → Filiz (100) → Fidan (300) → Genç ağaç (700) → Ağaç (1500) → Ulu ağaç (3000) → Çınar (6000).
+- **Seviyeler (10 aşama):** Tohum (0) → Filiz (100) → Fidan (300) → Genç ağaç (700) → Ağaç (1500) → Çiçekli ağaç (3000) → Meyveli ağaç (5000) → Ulu ağaç (8000) → Çınar (12000) → Asırlık çınar (18000). Düzenli kullanımla son aşama 8-12 ay sürer.
+- **Yolculuk ekranı** (`openJourney`): Tohumdan asırlık çınara kıvrılan yol; geçilen duraklar altın, bulunulan durak parlayan halkalı. Cemaatteki herkes bulunduğu durakta avatarıyla görünür. Bugün ekranındaki seviye etiketinden, profildeki seviye kartından, kişi penceresinden ve seviye atlama kutlamasından açılır. Cemaat listesinde isim altında seviye adı yazar.
 - **Seri:** Üst üste 5 vakit tamamlanan günler.
 - **Vakit kuralları:** Vakti girmemiş namaz işaretlenemez. Vakit içinde işaretlenirse "vaktinde", sonra işaretlenirse "kaza" sayılır. Sabahın vakti güneşte biter.
 

@@ -25,14 +25,18 @@ export const MAX_CUSTOM = 8;
 
 export const AVATARS = ['🌙', '🌿', '🌸', '🦁', '🕊️', '🌳', '⭐', '🌹', '🐎', '🦅', '🌻', '🐢', '🍁', '🦋', '🐝', '🌾'];
 
+// 10 aşamalı yolculuk: düzenli kullanımla son aşamaya yaklaşık 8-12 ayda ulaşılır.
 export const LEVELS = [
   { xp: 0, name: 'Tohum', em: '🌰' },
   { xp: 100, name: 'Filiz', em: '🌱' },
   { xp: 300, name: 'Fidan', em: '🪴' },
   { xp: 700, name: 'Genç ağaç', em: '🌿' },
   { xp: 1500, name: 'Ağaç', em: '🌳' },
-  { xp: 3000, name: 'Ulu ağaç', em: '🌲' },
-  { xp: 6000, name: 'Çınar', em: '🍁' },
+  { xp: 3000, name: 'Çiçekli ağaç', em: '🌸' },
+  { xp: 5000, name: 'Meyveli ağaç', em: '🍎' },
+  { xp: 8000, name: 'Ulu ağaç', em: '🌲' },
+  { xp: 12000, name: 'Çınar', em: '🍁' },
+  { xp: 18000, name: 'Asırlık çınar', em: '🏛️' },
 ];
 
 export function levelOf(xp = 0) {
