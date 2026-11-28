@@ -2,7 +2,7 @@ import { PRAYERS, CITIES, cityByName, prayerDayInfo, prayerWindow, currentPrayer
 import { sfx, buzz, unlockAudio, setSoundEnabled } from './sound.js';
 import { burst, confetti, floatText } from './fx.js';
 import { createStore } from './store.js';
-import { TASKS, AVATARS, LEVELS, levelOf, XP, BADGES, NUDGES, EVENT_TYPES, MONTHS, DAYS, DOW } from './data.js';
+import { TASKS, STD_TASKS, LEGACY_TASKS, UNITS, QUICK, TASK_EMOJIS, MAX_CUSTOM, AVATARS, LEVELS, levelOf, XP, BADGES, OLD_BADGES, NUDGES, EVENT_TYPES, MONTHS, DAYS, DOW } from './data.js';
 import { seedDemo, startDemoLife } from './demo.js';
 
 // ================= yardımcılar
@@ -115,6 +115,13 @@ function start() {
 async function onMe(me) {
   if (!me || !me.name) { S.me = me; renderOnboarding(); return; }
   const first = !S.me || !S.booted;
+  if (me.tasksV !== 2) {
+    // Yan görev revizyonu: eski görevler (spor, su…) listeden kalkar, 3 standart görev herkese açılır.
+    const custom = (me.tasks || []).filter((k) => me.customTasks?.[k]);
+    me.tasks = [...STD_TASKS, ...custom];
+    me.tasksV = 2;
+    S.store.setDoc(`users/${S.uid}`, { tasks: me.tasks, tasksV: 2 }).catch(() => {});
+  }
   S.me = me;
   setSoundEnabled(me.sound !== false);
   S.profiles[S.uid] = me;
@@ -288,7 +295,7 @@ const SKYLINE = `<svg class="skyline" viewBox="0 0 400 90" aria-hidden="true"><g
 </g></svg>`;
 
 function renderHome(scr, unread) {
-  const key = S.info.day + ':' + (S.me.tasks || []).join(',');
+  const key = S.info.day + ':' + JSON.stringify([S.me.tasks, S.me.taskPrefs, S.me.customTasks]);
   if (S.homeBuiltFor !== key) {
     S.homeBuiltFor = key;
     const stars = Array.from({ length: 34 }, () => `<i style="left:${Math.random() * 100}%;top:${Math.random() * 70}%;animation-delay:${Math.random() * 3}s;opacity:${0.3 + Math.random() * 0.7}"></i>`).join('');
@@ -323,7 +330,7 @@ function renderHome(scr, unread) {
       <div class="section">
         <div class="section-head"><h2>Yan görevler</h2><button class="link" id="editTasks">Düzenle</button></div>
         <div class="tasks" id="tasks">
-          ${(S.me.tasks || []).map((k) => TASKS[k] ? `<button class="task" data-t="${k}"><span class="em">${TASKS[k].em}</span><span><span class="tl">${TASKS[k].label}</span><span class="tx" data-tx></span></span></button>` : '').join('')}
+          ${activeTasks().map(taskBtn).join('')}
           <button class="task add" id="addTask">＋ Görev ekle</button>
         </div>
       </div>
@@ -407,11 +414,25 @@ function updateHome(unread = S.inbox.filter((m) => !m.read).length) {
   const sk = streakOf(S.me);
   $('#stripChips', scr).innerHTML = `<span class="pill fire">🔥 ${sk} gün seri</span><span class="pill gold">${lv.em} ${esc(lv.name)} · ${S.me.xp || 0} XP</span>`;
 
-  const tdone = day.t || {};
+  const tdone = day.t || {}, amts = day.a || {};
+  const capLeft = XP.taskCap - taskXpToday(day);
   for (const el of $$('.task[data-t]', scr)) {
     const k = el.dataset.t;
-    el.classList.toggle('done', !!tdone[k]);
-    $('[data-tx]', el).textContent = tdone[k] ? 'Tamamlandı ✓' : `+${XP.task} XP`;
+    const c = taskCfg(k);
+    if (!c) continue;
+    const on = !!tdone[k];
+    const n = amts[k] || 0;
+    const hasGoal = !!(c.unit && c.goal);
+    const reached = on && hasGoal && n >= c.goal;
+    el.classList.toggle('done', on);
+    el.classList.toggle('goal', reached);
+    let tx;
+    if (on) tx = !c.unit ? 'Tamamlandı ✓' : hasGoal ? (reached ? `${n} ${c.unit} · Hedef tamam ✓` : `${n}/${c.goal} ${c.unit}`) : `${n} ${c.unit} ✓`;
+    else tx = (hasGoal ? `Hedef ${c.goal} ${c.unit} · ` : '') + (capLeft > 0 ? `+${XP.task} XP` : 'Kaydedilir');
+    $('[data-tx]', el).textContent = tx;
+    const bar = $('[data-bar]', el);
+    bar.hidden = !hasGoal;
+    if (hasGoal) bar.style.setProperty('--w', `${Math.min(100, (100 * n) / c.goal)}%`);
   }
 }
 
@@ -501,43 +522,265 @@ async function unmarkPrayer(p, m) {
   if (wasFull) unpost(`${S.uid}_${day}_full`);
 }
 
-async function onTaskTap(e) {
-  const el = e.target.closest('.task');
-  if (!el) return;
-  if (el.id === 'addTask') { openTasksSheet(); return; }
-  const k = el.dataset.t;
-  const day = S.info.day;
-  const cur = S.days[S.uid] || {};
-  const on = !(cur.t || {})[k];
-  const nt = { ...(cur.t || {}) };
-  if (on) nt[k] = true; else delete nt[k];
-  S.days[S.uid] = { ...cur, t: nt };
-  updateHome();
-  if (on) {
-    const r = el.getBoundingClientRect();
-    burst(r.left + 30, r.top + r.height / 2, { n: 16, colors: ['#17805F', '#4FAE8C', '#C9A14A'], power: 5 });
-    floatText(r.left + r.width / 2, r.top, `+${XP.task} XP`, 'green');
-    sfx.task(); buzz(20);
-  } else sfx.undo();
-  await S.store.setDoc(`users/${S.uid}/days/${day}`, { date: day, t: { [k]: on ? true : ops.del() } });
-  await S.store.setDoc(`users/${S.uid}`, { xp: ops.inc(on ? XP.task : -XP.task), stats: { [k]: ops.inc(on ? 1 : -1) } });
-  if (on) post(`${S.uid}_${day}_t_${k}`, { type: 'task', key: k, day });
-  else unpost(`${S.uid}_${day}_t_${k}`);
+// ---------------- YAN GÖREVLER
+// Bir görevin geçerli ayarı: standart (TASKS + kullanıcının taskPrefs ayarı), kişisel (customTasks) ya da eski (LEGACY_TASKS).
+function taskCfg(k, u = S.me) {
+  if (TASKS[k]) {
+    const pr = u?.taskPrefs?.[k] || {};
+    return { key: k, std: true, ...TASKS[k], unit: pr.unit ?? TASKS[k].unit, goal: pr.goal || 0, share: pr.share !== false };
+  }
+  const c = u?.customTasks?.[k];
+  if (c) return { key: k, std: false, em: c.em || '⭐', name: c.name, label: c.name, unit: c.unit || '', goal: c.goal || 0, share: c.share !== false, archived: !!c.archived };
+  if (LEGACY_TASKS[k]) return { key: k, std: false, legacy: true, ...LEGACY_TASKS[k], unit: '', goal: 0, share: true };
+  return null;
+}
+function activeTasks(u = S.me) {
+  return (u?.tasks || []).filter((k) => { const c = taskCfg(k, u); return c && !c.legacy && !c.archived; });
+}
+// Başkasının ekranında, paylaşıma kapalı görevler gösterilmez.
+function taskVisible(k, uid, u) { return uid === S.uid || taskCfg(k, u)?.share !== false; }
+// Bugün yan görevlerden kazanılan XP. Eski kayıtlarda (x alanı yoksa) her görev 5 XP sayılır.
+function taskXpToday(d) { return Object.keys(d.t || {}).reduce((a, k) => a + ((d.x || {})[k] ?? XP.task), 0); }
+const customIds = () => Object.entries(S.me.customTasks || {}).filter(([, c]) => !c.archived).map(([id]) => id);
+const clampN = (x, min = 0) => Math.max(min, Math.min(9999, Math.round(x) || 0));
+
+function taskBtn(k) {
+  const c = taskCfg(k);
+  return `<button class="task" data-t="${esc(k)}"><span class="em">${esc(c.em)}</span><span><span class="tl">${esc(c.std ? c.label : c.name)}</span><span class="tx" data-tx></span></span><i class="tbar" data-bar hidden></i></button>`;
 }
 
-function openTasksSheet() {
-  const sel = new Set(S.me.tasks || []);
-  const sh = sheet(`<h2>Yan görevlerim</h2>
-    <p class="muted small">İstediğin kadar seç. Her biri günde +${XP.task} XP kazandırır.</p>
-    <div class="opts" id="topts">${Object.entries(TASKS).map(([k, t]) => `<button class="opt ${sel.has(k) ? 'on' : ''}" data-k="${k}">${t.em} ${t.name}</button>`).join('')}</div>
-    <div style="height:18px"></div><button class="btn block" id="saveT">Kaydet</button>`);
-  $('#topts', sh).onclick = (e) => { const b = e.target.closest('.opt'); if (!b) return; b.classList.toggle('on'); sfx.tap(); };
-  $('#saveT', sh).onclick = async () => {
-    const tasks = $$('.opt.on', sh).map((b) => b.dataset.k);
+function onTaskTap(e) {
+  const el = e.target.closest('.task');
+  if (!el) return;
+  if (el.id === 'addTask') { sfx.tap(); openTasksSheet(); return; }
+  const k = el.dataset.t;
+  const c = taskCfg(k);
+  if (!c) return;
+  const on = !!((S.days[S.uid] || {}).t || {})[k];
+  if (!c.unit) setTask(k, !on, 0, el);
+  else { sfx.tap(); openAmountSheet(k, el); }
+}
+
+// Görevi işaretler, miktarını günceller ya da işareti kaldırır. XP, istatistik ve akış burada güncellenir.
+async function setTask(k, on, n, el) {
+  const c = taskCfg(k);
+  const day = S.info.day;
+  const cur = S.days[S.uid] || {};
+  const wasOn = !!(cur.t || {})[k];
+  if (!on && !wasOn) return;
+  const oldN = (cur.a || {})[k] || 0;
+  const oldGain = wasOn ? ((cur.x || {})[k] ?? XP.task) : 0;
+  const gain = on ? (wasOn ? oldGain : Math.max(0, Math.min(XP.task, XP.taskCap - taskXpToday(cur)))) : 0;
+  const amt = on && c.unit ? n : 0;
+
+  const nt = { ...(cur.t || {}) }, na = { ...(cur.a || {}) }, nx = { ...(cur.x || {}) };
+  if (on) { nt[k] = true; nx[k] = gain; if (amt) na[k] = amt; else delete na[k]; }
+  else { delete nt[k]; delete na[k]; delete nx[k]; }
+  S.days[S.uid] = { ...cur, t: nt, a: na, x: nx };
+  updateHome();
+
+  // his: ses, parçacık, yazı
+  const reached = on && c.unit && c.goal && amt >= c.goal && !(wasOn && oldN >= c.goal);
+  if (on && el && (!wasOn || reached)) {
+    const r = el.getBoundingClientRect();
+    if (reached) {
+      burst(r.left + 30, r.top + r.height / 2, { n: 30, power: 6 });
+      floatText(r.left + r.width / 2, r.top, 'Hedef tamam!');
+      sfx.prayer(); buzz([20, 40, 40]);
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    } else {
+      burst(r.left + 30, r.top + r.height / 2, { n: 16, colors: ['#17805F', '#4FAE8C', '#C9A14A'], power: 5 });
+      floatText(r.left + r.width / 2, r.top, gain ? `+${gain} XP` : '✓', 'green');
+      sfx.task(); buzz(20);
+    }
+    if (!wasOn && !gain) toast(`Bugünkü yan görev puan sınırı doldu (${XP.taskCap} XP). Görevlerin yine kaydediliyor.`, '✨');
+  } else if (on) sfx.tap();
+  else sfx.undo();
+
+  await S.store.setDoc(`users/${S.uid}/days/${day}`, on
+    ? { date: day, t: { [k]: true }, x: { [k]: gain }, a: { [k]: amt ? amt : ops.del() } }
+    : { date: day, t: { [k]: ops.del() }, x: { [k]: ops.del() }, a: { [k]: ops.del() } });
+  const dXp = on ? (wasOn ? 0 : gain) : -oldGain;
+  const dCount = on ? (wasOn ? 0 : 1) : -1;
+  const dAmt = amt - oldN;
+  const upd = { stats: {} };
+  if (dXp) upd.xp = ops.inc(dXp);
+  if (dCount) upd.stats[k] = ops.inc(dCount);
+  if (dAmt) upd.stats.amt = { [k]: ops.inc(dAmt) };
+  if (dXp || dCount || dAmt) await S.store.setDoc(`users/${S.uid}`, upd);
+
+  const fid = `${S.uid}_${day}_t_${k}`;
+  const extra = amt ? { amt, unit: c.unit } : {};
+  if (!on || !c.share) { if (wasOn) unpost(fid); }
+  else if (!wasOn) post(fid, { type: 'task', key: k, day, name: c.name, em: c.em, ...extra });
+  else if (amt !== oldN) for (const gid of S.me.groups || []) S.store.setDoc(`groups/${gid}/feed/${fid}`, extra).catch(() => {});
+}
+
+// Birimli görevlerde miktar penceresi: − / + düğmeleri, hızlı seçimler, hedef çubuğu.
+function openAmountSheet(k, el) {
+  const c = taskCfg(k);
+  const cur = S.days[S.uid] || {};
+  const wasOn = !!(cur.t || {})[k];
+  const quick = [...new Set([...(QUICK[c.unit] || [1, 5, 10]), ...(c.goal ? [c.goal] : [])])].sort((a, b) => a - b);
+  let n = wasOn ? ((cur.a || {})[k] || 1) : (c.goal || quick[0]);
+  const sh = sheet(`
+    <div class="amt-head"><span class="em">${esc(c.em)}</span><div><h2>${esc(c.name)}</h2>
+      <div class="small muted">${c.goal ? `Günlük hedefin: ${c.goal} ${esc(c.unit)}` : 'Bugün ne kadar yaptın?'}</div></div></div>
+    <div class="stepper">
+      <button class="stp" data-d="-1" aria-label="Azalt">−</button>
+      <label class="amt"><input id="amtIn" type="number" inputmode="numeric" min="1" max="9999" value="${n}" aria-label="Miktar"><span>${esc(c.unit)}</span></label>
+      <button class="stp" data-d="1" aria-label="Artır">+</button>
+    </div>
+    <div class="opts quick">${quick.map((q) => `<button class="opt" data-q="${q}">${q} ${esc(c.unit)}</button>`).join('')}</div>
+    ${c.goal ? '<div class="amt-bar"><i id="amtBar"></i></div><div class="small muted" id="amtHint" style="text-align:center"></div>' : ''}
+    <div style="height:16px"></div>
+    <button class="btn block" id="amtOk">${wasOn ? 'Güncelle' : 'Kaydet'}</button>
+    ${wasOn ? '<div style="height:10px"></div><button class="btn ghost block" id="amtDel">İşareti kaldır</button>' : ''}`);
+  const inp = $('#amtIn', sh);
+  const sync = (fromInput) => {
+    if (!fromInput) inp.value = n;
+    for (const b of $$('[data-q]', sh)) b.classList.toggle('on', +b.dataset.q === n);
+    if (c.goal) {
+      $('#amtBar', sh).style.width = `${Math.min(100, (100 * n) / c.goal)}%`;
+      $('#amtHint', sh).textContent = n >= c.goal ? 'Hedefe ulaştın, maşallah! 🎯' : `Hedefe ${c.goal - n} ${c.unit} kaldı`;
+    }
+  };
+  sync();
+  sh.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-d]'), q = e.target.closest('[data-q]');
+    if (d) { n = clampN(n + +d.dataset.d, 1); sfx.tap(); buzz(8); sync(); }
+    else if (q) { n = +q.dataset.q; sfx.tap(); sync(); }
+  });
+  inp.oninput = () => { n = clampN(parseInt(inp.value, 10)); sync(true); };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') $('#amtOk', sh).click(); };
+  $('#amtOk', sh).onclick = () => {
+    n = clampN(parseInt(inp.value, 10));
+    if (n < 1) { inp.focus(); return; }
     close(sh);
-    await S.store.setDoc(`users/${S.uid}`, { tasks }, true);
-    // diziyi tamamen değiştir
-    S.me.tasks = tasks; S.homeBuiltFor = null; schedule();
+    setTask(k, true, n, el);
+  };
+  const del = $('#amtDel', sh);
+  if (del) del.onclick = () => { close(sh); setTask(k, false, 0, el); };
+}
+
+function saveMe(patch) {
+  S.homeBuiltFor = null; schedule();
+  return S.store.setDoc(`users/${S.uid}`, patch).catch((e) => { console.warn(e); toast('Kaydedilemedi, internet bağlantını kontrol et', '⚠️'); });
+}
+
+// Görev listesi: standartları aç/kapat, ayarla; kişisel görev ekle, düzenle, sil.
+function openTasksSheet() {
+  const sh = sheet(`<h2>Yan görevlerim</h2>
+    <p class="muted small">Her görev günde +${XP.task} XP kazandırır. Yan görevlerden günde en fazla ${XP.taskCap} XP gelir, namaz hep önde.</p>
+    <div id="tlist"></div>`);
+  const meta = (c) => [
+    c.unit ? (c.goal ? `Hedef ${c.goal} ${c.unit}` : `Birim: ${c.unit}`) : 'Tek dokunuş',
+    c.share ? 'Grupta paylaşılır' : 'Sadece sen görürsün',
+  ].join(' · ');
+  const row = (k, on) => {
+    const c = taskCfg(k);
+    return `<div class="setrow trow"><button class="trow-main" data-edit="${esc(k)}"><span class="em">${esc(c.em)}</span>
+      <span><b>${esc(c.name)}</b><span class="small muted">${esc(meta(c))}</span></span></button>
+      ${c.std ? `<button class="switch ${on ? 'on' : ''}" data-tog="${esc(k)}" role="switch" aria-checked="${on}" aria-label="${esc(c.name)} Bugün ekranında görünsün"></button>` : `<button class="sv" data-edit="${esc(k)}" aria-label="Düzenle">›</button>`}</div>`;
+  };
+  const draw = () => {
+    const act = new Set(S.me.tasks || []);
+    const cs = customIds();
+    $('#tlist', sh).innerHTML = `
+      <h3 class="tgroup">Standart görevler</h3>
+      <div class="settings flush">${STD_TASKS.map((k) => row(k, act.has(k))).join('')}</div>
+      <div class="tgroup-head"><h3 class="tgroup">Kendi görevlerin</h3><span class="small muted">${cs.length}/${MAX_CUSTOM}</span></div>
+      <div class="settings flush">${cs.map((k) => row(k, true)).join('') || '<div class="setrow small muted">Koşu, su içmek, nefes egzersizi… Kendi rutinini ekle.</div>'}</div>
+      <div style="height:14px"></div>
+      ${cs.length < MAX_CUSTOM ? '<button class="btn block" data-new>＋ Yeni görev ekle</button>' : `<p class="small muted">En fazla ${MAX_CUSTOM} kişisel görev ekleyebilirsin. Yer açmak için birini silebilirsin.</p>`}`;
+  };
+  draw();
+  sh.addEventListener('click', (e) => {
+    const tog = e.target.closest('[data-tog]'), ed = e.target.closest('[data-edit]'), nw = e.target.closest('[data-new]');
+    if (tog) {
+      const k = tog.dataset.tog;
+      const set = new Set(S.me.tasks || []);
+      set.has(k) ? set.delete(k) : set.add(k);
+      const tasks = [...STD_TASKS.filter((x) => set.has(x)), ...(S.me.tasks || []).filter((x) => !TASKS[x] && set.has(x))];
+      S.me.tasks = tasks;
+      saveMe({ tasks });
+      sfx.tap(); draw();
+    } else if (ed) { sfx.tap(); openTaskForm(ed.dataset.edit, draw); }
+    else if (nw) { sfx.tap(); openTaskForm(null, draw); }
+  });
+}
+
+function openTaskForm(k, after) {
+  const isNew = !k;
+  const c = k ? taskCfg(k) : { std: false, em: TASK_EMOJIS[0], name: '', unit: '', goal: 0, share: true };
+  let em = c.em;
+  let unit = UNITS.some(([u]) => u === c.unit) ? c.unit : '*';
+  const sh = sheet(`<h2>${isNew ? 'Yeni görev' : `${esc(c.em)} ${esc(c.name)}`}</h2>
+    ${c.std ? '<p class="muted small">Standart görevin birimini, hedefini ve paylaşımını değiştirebilirsin.</p>' : `
+    <label class="field"><span>Görev adı</span><input id="tn" maxlength="24" value="${esc(c.name)}" placeholder="Örn. Koşu, Su içmek, Nefes egzersizi"></label>
+    <div class="field"><span>Simge</span><div class="opts" id="tem">${TASK_EMOJIS.map((x) => `<button class="opt em ${x === em ? 'on' : ''}" data-e="${x}">${x}</button>`).join('')}</div></div>`}
+    <div class="field"><span>Birim</span>
+      <div class="opts" id="tun">${UNITS.map(([u, l]) => `<button class="opt ${u === unit ? 'on' : ''}" data-u="${u}">${l}</button>`).join('')}<button class="opt ${unit === '*' ? 'on' : ''}" data-u="*">Kendin yaz</button></div>
+      <input id="tuc" maxlength="12" placeholder="Örn. bardak, km, tur" value="${unit === '*' ? esc(c.unit) : ''}" style="margin-top:8px" ${unit === '*' ? '' : 'hidden'}>
+      <div class="small muted" id="tunHint" style="margin-top:6px"></div></div>
+    <label class="field" id="tgf"><span>Günlük hedef (isteğe bağlı)</span><input id="tg" type="number" inputmode="numeric" min="0" max="9999" value="${c.goal || ''}" placeholder="Boş bırakabilirsin"></label>
+    <button class="setrow trow-share" id="tsh"><span><b>Grupta paylaş</b><br><span class="small muted">Kapalıysa bu görevi sadece sen görürsün</span></span><span class="switch ${c.share ? 'on' : ''}"></span></button>
+    <div style="height:16px"></div>
+    <button class="btn block" id="tok">${isNew ? 'Görevi ekle' : 'Kaydet'}</button>
+    ${!isNew && !c.std ? '<div style="height:10px"></div><button class="btn ghost block" id="tdel" style="color:var(--rose)">Görevi sil</button>' : ''}`);
+  const syncUnit = () => {
+    for (const b of $$('#tun .opt', sh)) b.classList.toggle('on', b.dataset.u === unit);
+    $('#tuc', sh).hidden = unit !== '*';
+    $('#tgf', sh).hidden = unit === '';
+    $('#tunHint', sh).textContent = unit === '' ? 'Bugün ekranında tek dokunuşla "yaptım" olarak işaretlenir.' : 'İşaretlerken ne kadar yaptığını yazarsın.';
+  };
+  syncUnit();
+  $('#tun', sh).onclick = (e) => {
+    const b = e.target.closest('[data-u]'); if (!b) return;
+    unit = b.dataset.u; sfx.tap(); syncUnit();
+    if (unit === '*') $('#tuc', sh).focus();
+  };
+  const tem = $('#tem', sh);
+  if (tem) tem.onclick = (e) => {
+    const b = e.target.closest('[data-e]'); if (!b) return;
+    em = b.dataset.e; $$('.opt', tem).forEach((x) => x.classList.toggle('on', x === b)); sfx.tap();
+  };
+  $('#tsh', sh).onclick = () => { $('#tsh .switch', sh).classList.toggle('on'); sfx.tap(); };
+  $('#tok', sh).onclick = () => {
+    const name = c.std ? c.name : $('#tn', sh).value.trim();
+    if (!name) { $('#tn', sh).focus(); return; }
+    const u = unit === '*' ? $('#tuc', sh).value.trim().toLocaleLowerCase('tr') : unit;
+    if (unit === '*' && !u) { $('#tuc', sh).focus(); return; }
+    const goal = u ? clampN(parseInt($('#tg', sh).value, 10)) : 0;
+    const share = $('#tsh .switch', sh).classList.contains('on');
+    if (c.std) {
+      const pr = { unit: u, goal, share };
+      S.me.taskPrefs = { ...(S.me.taskPrefs || {}), [k]: pr };
+      saveMe({ taskPrefs: { [k]: pr } });
+    } else {
+      if (isNew && customIds().length >= MAX_CUSTOM) { toast(`En fazla ${MAX_CUSTOM} kişisel görev ekleyebilirsin`, '✋'); return; }
+      const id = k || 'c_' + Math.random().toString(36).slice(2, 9);
+      const def = { name, em, unit: u, goal, share };
+      S.me.customTasks = { ...(S.me.customTasks || {}), [id]: { ...(S.me.customTasks?.[id] || {}), ...def } };
+      const patch = { customTasks: { [id]: def } };
+      if (isNew) { S.me.tasks = [...(S.me.tasks || []), id]; patch.tasks = S.me.tasks; }
+      saveMe(patch);
+    }
+    close(sh);
+    sfx.task();
+    toast(isNew ? `"${name}" görevi eklendi` : 'Kaydedildi', isNew ? em : '✓');
+    after?.();
+  };
+  const del = $('#tdel', sh);
+  if (del) del.onclick = () => {
+    close(sh);
+    confirmSheet(`"${c.name}" görevi silinsin mi? Geçmiş kayıtların takvimde kalır.`, 'Sil', () => {
+      S.me.customTasks = { ...S.me.customTasks, [k]: { ...S.me.customTasks[k], archived: true } };
+      S.me.tasks = (S.me.tasks || []).filter((x) => x !== k);
+      saveMe({ customTasks: { [k]: { archived: true } }, tasks: S.me.tasks });
+      toast('Görev silindi', '🗑️');
+      after?.();
+    });
   };
 }
 
@@ -554,8 +797,14 @@ function feedText(f) {
   switch (f.type) {
     case 'prayer': return f.s === 'v' ? `${name} ${P.name.toLocaleLowerCase('tr')} namazını vaktinde kıldı` : `${name} ${P.name.toLocaleLowerCase('tr')} namazını kaza etti`;
     case 'full': return `${name} bugün 5 vaktin tamamını kıldı 🕌`;
-    case 'task': return `${name} ${TASKS[f.key]?.past || 'bir görev yaptı'} ${TASKS[f.key]?.em || ''}`;
-    case 'badge': { const b = BADGES.find((x) => x.id === f.key); return `${name} "${esc(b?.name)}" rozetini kazandı ${b?.em || '🏅'}`; }
+    case 'task': {
+      const c = taskCfg(f.key, f.uid === S.uid ? S.me : S.profiles[f.uid]);
+      const em = esc(f.em || c?.em || '');
+      const base = TASKS[f.key] || LEGACY_TASKS[f.key];
+      if (base) return `${name} ${f.amt ? `${f.amt} ${esc(f.unit)} ` : ''}${base.past} ${em}`;
+      return `${name} <b>${esc(f.name || c?.name || 'bir')}</b> görevini tamamladı${f.amt ? ` · ${f.amt} ${esc(f.unit)}` : ''} ${em}`;
+    }
+    case 'badge': { const b = BADGES.find((x) => x.id === f.key) || OLD_BADGES.find((x) => x.id === f.key); return `${name} "${esc(b?.name)}" rozetini kazandı ${b?.em || '🏅'}`; }
     case 'level': return `${name} seviye atladı: ${esc(f.name)} ${f.em || ''}`;
     case 'event': return `${name} takvime "${esc(f.title)}" ekledi 📅`;
     case 'join': return `${name} gruba katıldı 👋`;
@@ -582,7 +831,7 @@ function renderPeople(scr) {
       <div class="members">${members.map(({ u, p, d }) => {
         const lv = levelOf(p?.xp);
         const arches = PRAYERS.map((pr, i) => { const m = (d.p || {})[pr.key]; return `<span class="${m ? m.s : ''} ${!m && i === cur ? 'cur' : ''}" title="${pr.name}"></span>`; }).join('');
-        const tasks = Object.keys(d.t || {}).map((k) => TASKS[k]?.em || '').join('');
+        const tasks = Object.keys(d.t || {}).filter((k) => taskVisible(k, u, p)).map((k) => esc(taskCfg(k, p)?.em || '')).join('');
         return `<button class="mrow" data-u="${esc(u)}">
           <span class="avatar">${esc(p?.avatar || '🙂')}<span class="lvl">${lv.n}</span></span>
           <span><span class="mname">${esc(p?.name || '…')} ${u === S.uid ? '<span class="me">(sen)</span>' : ''}</span>
@@ -642,7 +891,11 @@ function openMember(u) {
     const m = (d.p || {})[pr.key];
     return `<div class="setrow"><span><b>${pr.name}</b></span><span class="sv">${m ? (m.s === 'v' ? `✓ Vaktinde · ${hhmm(new Date(m.t))}` : `✓ Kaza · ${hhmm(new Date(m.t))}`) : '—'}</span></div>`;
   }).join('');
-  const tasks = Object.keys(d.t || {}).map((k) => `${TASKS[k]?.em} ${TASKS[k]?.name}`).join(' · ') || 'Henüz yok';
+  const tasks = Object.keys(d.t || {}).filter((k) => taskVisible(k, u, p)).map((k) => {
+    const c = taskCfg(k, p);
+    const n = (d.a || {})[k];
+    return `${c?.em || ''} ${c?.name || ''}${n && c?.unit ? ` ${n} ${c.unit}` : ''}`;
+  }).join(' · ') || 'Henüz yok';
   const sh = sheet(`
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">
       <span class="avatar lg">${esc(p?.avatar)}</span>
@@ -790,7 +1043,7 @@ function renderCalendar(scr) {
     <div class="cal-legend"><span><i style="background:var(--z6)"></i>Vaktinde</span><span><i style="background:var(--amber)"></i>Kaza</span><span><i style="background:#FFF4D6;border:1px solid var(--gold)"></i>Tam gün</span><span><i style="background:var(--gold);border-radius:50%"></i>Etkinlik</span></div>
     <div class="day-panel">
       <h3>${esc(longDate(sel))}</h3><div class="small muted">${esc(hijri(sel))} · İmsak ${hhmm(pt.imsak)} · Akşam ${hhmm(pt.aksam)}</div>
-      <div class="marches" style="margin:10px 0 4px">${PRAYERS.map((p) => { const x = (sd.p || {})[p.key]; return `<span class="${x ? x.s : ''}" title="${p.name}"></span>`; }).join('')}<span style="border:0;width:auto;height:auto" class="small muted">&nbsp;${sd.count || 0}/5 vakit ${Object.keys(sd.t || {}).map((k) => TASKS[k]?.em || '').join('')}</span></div>
+      <div class="marches" style="margin:10px 0 4px">${PRAYERS.map((p) => { const x = (sd.p || {})[p.key]; return `<span class="${x ? x.s : ''}" title="${p.name}"></span>`; }).join('')}<span style="border:0;width:auto;height:auto" class="small muted">&nbsp;${sd.count || 0}/5 vakit ${Object.keys(sd.t || {}).map((k) => esc(taskCfg(k)?.em || '')).join('')}</span></div>
       <div class="evlist">${selEv.map(evHtml).join('') || '<div class="small muted">Bu günde etkinlik yok.</div>'}</div>
       <div style="height:10px"></div><button class="btn ghost block" data-act="addEv">Bu güne etkinlik ekle</button>
     </div>
@@ -852,7 +1105,7 @@ function renderProfile(scr) {
   const sk = streakOf(me);
   const onTimePct = st.prayers ? Math.round((100 * (st.onTime || 0)) / st.prayers) : 0;
   const unlocked = BADGES.filter((b) => (me.badges || {})[b.id]).length;
-  const taskSum = Object.keys(TASKS).reduce((a, k) => a + (st[k] || 0), 0);
+  const taskSum = [...STD_TASKS, ...Object.keys(LEGACY_TASKS), ...Object.keys(me.customTasks || {})].reduce((a, k) => a + (st[k] || 0), 0);
   scr.innerHTML = `
     <div class="profile-head"><span class="avatar lg">${esc(me.avatar)}</span><div><h1>${esc(me.name)}</h1><div class="muted">${esc(me.city || 'İstanbul')}${S.store.mode === 'demo' ? ' · demo' : ''}</div></div></div>
     <div class="lvl-card">
@@ -880,7 +1133,7 @@ function renderProfile(scr) {
     <div class="settings">
       <button class="setrow" data-s="name"><span>Adın ve simgen</span><span class="sv">${esc(me.avatar)} ${esc(me.name)} ›</span></button>
       <button class="setrow" data-s="city"><span>Şehir (namaz vakitleri)</span><span class="sv">${esc(me.city || 'İstanbul')} ›</span></button>
-      <button class="setrow" data-s="tasks"><span>Yan görevlerim</span><span class="sv">${(me.tasks || []).map((k) => TASKS[k]?.em).join(' ')} ›</span></button>
+      <button class="setrow" data-s="tasks"><span>Yan görevlerim</span><span class="sv">${activeTasks().map((k) => esc(taskCfg(k).em)).join(' ')} ›</span></button>
       <button class="setrow" data-s="groups"><span>Gruplarım</span><span class="sv">${(me.groups || []).length} grup ›</span></button>
       <button class="setrow" data-s="sound"><span>Sesler</span><span class="switch ${me.sound !== false ? 'on' : ''}" role="switch" aria-checked="${me.sound !== false}"></span></button>
       <button class="setrow" data-s="install"><span>Telefonuna uygulama olarak ekle</span><span class="sv">›</span></button>
@@ -1111,13 +1364,14 @@ function renderAuth() {
 function renderOnboarding() {
   nav.hidden = true;
   let av = AVATARS[0];
-  const tasks = new Set(['kuran', 'kitap', 'spor']);
+  const tasks = new Set(STD_TASKS);
   app.innerHTML = `<div class="auth">
     <div class="brand"><h1>Hoş geldin</h1><p>Seni cemaatine tanıtalım.</p></div>
     <label class="field"><span>Adın</span><input id="nm" maxlength="24" placeholder="Örn. Ahmet, Annem, Zeynep abla" autocomplete="given-name"></label>
     <div class="field"><span>Simgeni seç</span>${avatarPicker(av)}</div>
     <label class="field"><span>Şehrin (namaz vakitleri için)</span>${citySelect('İstanbul')}</label>
-    <div class="field"><span>Takip etmek istediğin yan görevler</span><div class="opts" id="topts">${Object.entries(TASKS).map(([k, t]) => `<button class="opt ${tasks.has(k) ? 'on' : ''}" data-k="${k}">${t.em} ${t.name}</button>`).join('')}</div></div>
+    <div class="field"><span>Yan görevler</span><div class="opts" id="topts">${Object.entries(TASKS).map(([k, t]) => `<button class="opt ${tasks.has(k) ? 'on' : ''}" data-k="${k}">${t.em} ${t.name}</button>`).join('')}</div>
+      <p class="small muted" style="margin:8px 0 0">Koşu, su içmek gibi kendi görevlerini sonra Bugün ekranından ekleyebilirsin.</p></div>
     <div class="err" id="err"></div>
     <button class="btn block" id="go">Başlayalım</button>
   </div>`;
@@ -1132,7 +1386,7 @@ function renderOnboarding() {
     const c = cityByName(city);
     const doc = {
       name, avatar: av, city, lat: c.lat, lng: c.lng,
-      tasks: $$('#topts .opt.on').map((b) => b.dataset.k),
+      tasks: $$('#topts .opt.on').map((b) => b.dataset.k), tasksV: 2,
       xp: 0, stats: {}, fullDates: {}, badges: {}, groups: [], sound: true, createdAt: Date.now(),
     };
     if (S.store.mode === 'demo') await seedDemo(S.store, S.uid, doc, prayerDayInfo(c));

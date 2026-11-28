@@ -3,11 +3,11 @@ import { PRAYERS, prayerWindow, currentPrayerIndex, timesFor, ymd, parseYmd, add
 import { BADGES, XP } from './data.js';
 
 const PEOPLE = [
-  { id: 'demo-anne', name: 'Annem', avatar: '🌸', rate: 1, streak: 12, xp: 860, tasks: ['kuran', 'zikir'], groups: ['g-aile'] },
-  { id: 'demo-baba', name: 'Babam', avatar: '🌳', rate: 1, streak: 26, xp: 1720, tasks: ['kuran', 'spor'], groups: ['g-aile'] },
+  { id: 'demo-anne', name: 'Annem', avatar: '🌸', rate: 1, streak: 12, xp: 860, tasks: ['kuran', 'hadis'], groups: ['g-aile'] },
+  { id: 'demo-baba', name: 'Babam', avatar: '🌳', rate: 1, streak: 26, xp: 1720, tasks: ['kuran'], groups: ['g-aile'] },
   { id: 'demo-zeynep', name: 'Zeynep', avatar: '🌙', rate: 0.7, streak: 3, xp: 310, tasks: ['kitap'], groups: ['g-aile', 'g-arkadas'] },
-  { id: 'demo-emre', name: 'Emre', avatar: '🦅', rate: 0.6, streak: 0, xp: 150, tasks: ['spor'], groups: ['g-arkadas'] },
-  { id: 'demo-selin', name: 'Selin', avatar: '🌻', rate: 0.85, streak: 5, xp: 420, tasks: ['kitap', 'su'], groups: ['g-arkadas'] },
+  { id: 'demo-emre', name: 'Emre', avatar: '🦅', rate: 0.6, streak: 0, xp: 150, tasks: ['kitap'], groups: ['g-arkadas'] },
+  { id: 'demo-selin', name: 'Selin', avatar: '🌻', rate: 0.85, streak: 5, xp: 420, tasks: ['kitap', 'hadis'], groups: ['g-arkadas'] },
 ];
 
 const rnd = (a, b) => a + Math.random() * (b - a);

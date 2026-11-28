@@ -30,26 +30,27 @@ Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulam
   - "Namaz günü" kuralı: imsaktan önce isek hâlâ dünün yatsısı geçerli.
 - `js/store.js`: Veri katmanı. `LocalAdapter` demo modu (localStorage), `FirebaseAdapter` canlı mod (Firebase JS SDK 10.12.2, gstatic CDN'den). Ayar varsa canlı moda geçer. Firebase yüklenemezse demoya **düşmez**, hata ekranı gösterir.
 - `js/firebase-config.js`: Firebase web ayarları (herkese açık olması normal).
-- `js/data.js`: Yan görevler, avatarlar, seviyeler, XP değerleri, 16 rozet, hatırlatma mesajları, etkinlik türleri, Türkçe ay ve gün adları.
+- `js/data.js`: Yan görevler (standart, eski, birimler, emoji listesi), avatarlar, seviyeler, XP değerleri, 16 rozet, hatırlatma mesajları, etkinlik türleri, Türkçe ay ve gün adları.
 - `js/sound.js`: Tüm sesler Web Audio ile cihazda üretilir (ses dosyası yok). Ayrıca titreşim.
 - `js/fx.js`: Altın sekiz köşeli yıldız parçacıkları, konfeti, "+10 XP" yazısı.
 - `js/demo.js`: Demo modu için örnek aile verisi. Canlıda kullanılmıyor.
-- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v3`).
+- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v4`).
 - `manifest.webmanifest`, `icons/`: Ana ekrana ekleme (PWA).
 - `firestore.rules`: Firestore güvenlik kuralları (konsoldakinin kopyası).
 - Firebase kurulum rehberi ve proje kararları claude.ai'daki "RUTİN UYGULAMASI" projesinde de duruyor.
 
 ## Veri modeli (Firestore)
-- `users/{uid}`: name, avatar, city, lat, lng, tasks[], groups[], xp, stats{prayers, onTime, sabahOnTime, fullDays, bestStreak, kudos, nudges, kuran, kitap, …}, fullDates{YYYY-MM-DD: true}, badges{id: ms}, sound.
-- `users/{uid}/days/{YYYY-MM-DD}`: date, p{sabah|ogle|ikindi|aksam|yatsi: {s: 'v'|'k', t: ms}}, t{taskKey: true}, count, full.
+- `users/{uid}`: name, avatar, city, lat, lng, tasks[] (Bugün ekranında görünen görevler, sıralı), tasksV (2 = yan görev revizyonu yapıldı), taskPrefs{kuran|hadis|kitap: {unit, goal, share}}, customTasks{c_xxx: {name, em, unit, goal, share, archived}}, groups[], xp, stats{prayers, onTime, sabahOnTime, fullDays, bestStreak, kudos, nudges, kuran, hadis, kitap, c_xxx, amt{taskKey: toplam miktar}, …}, fullDates{YYYY-MM-DD: true}, badges{id: ms}, sound.
+- `users/{uid}/days/{YYYY-MM-DD}`: date, p{sabah|ogle|ikindi|aksam|yatsi: {s: 'v'|'k', t: ms}}, t{taskKey: true}, a{taskKey: miktar}, x{taskKey: verilen XP}, count, full.
 - `users/{uid}/inbox/{id}`: from, msg, at, read (hatırlatmalar).
 - `groups/{gid}`: name, code (6 harf), owner, members[], at.
-- `groups/{gid}/feed/{id}`: uid, at, type (prayer|full|task|badge|level|event|join), key, s, day, r{uid: true} ("Kabul olsun" tepkileri). Kimlikler sabit: `${uid}_${day}_${key}`, `${uid}_ev_${eventId}` …
+- `groups/{gid}/feed/{id}`: uid, at, type (prayer|full|task|badge|level|event|join), key, s, day, r{uid: true} ("Kabul olsun" tepkileri). Görev kayıtlarında ayrıca name, em, amt, unit. Kimlikler sabit: `${uid}_${day}_${key}`, `${uid}_ev_${eventId}` …
 - `groups/{gid}/events/{id}`: title, date, time, em, note, by, at.
 - Bileşik indeks gerektiren sorgu kullanılmıyor; öyle kalmalı.
 
 ## Oyunlaştırma
-- **XP:** vaktinde 10, kaza 5, tam gün +25, yan görev 5.
+- **XP:** vaktinde 10, kaza 5, tam gün +25, yan görev 5. Yan görevlerden günde en fazla 25 XP (`XP.taskCap`); sınırdan sonra işaretlenen görev kaydedilir ama 0 XP alır.
+- **Yan görevler:** 3 standart görev (Kuran: sayfa, Hadis: adet, Kitap: sayfa) herkese açık gelir, gizlenebilir. Birimi, hedefi ve paylaşımı değiştirilebilir. En fazla 8 kişisel görev eklenebilir (birim: yok, sayfa, dakika, adet, kez ya da kullanıcının yazdığı). Birimsiz görev tek dokunuşla, birimli görev miktar penceresiyle işaretlenir. Hedefe ulaşınca kart altın olur. Paylaşıma kapalı görev akışa düşmez ve başkalarının ekranında gösterilmez. Silinen kişisel görev `archived: true` olur, geçmiş kayıtları bozulmasın diye tanımı silinmez. Eski görevler (spor, zikir, iyilik, su) `LEGACY_TASKS` içinde sadece geçmiş kayıtlar için duruyor. "Dinç beden" rozeti kalktı, yerine "Hadis dostu" geldi.
 - **Seviyeler:** Tohum → Filiz (100) → Fidan (300) → Genç ağaç (700) → Ağaç (1500) → Ulu ağaç (3000) → Çınar (6000).
 - **Seri:** Üst üste 5 vakit tamamlanan günler.
 - **Vakit kuralları:** Vakti girmemiş namaz işaretlenemez. Vakit içinde işaretlenirse "vaktinde", sonra işaretlenirse "kaza" sayılır. Sabahın vakti güneşte biter.
@@ -64,4 +65,4 @@ Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulam
 - Mobil görünüm için 390×844 ekran boyutunda kontrol et.
 
 ## Sonraki revizyon fikirleri
-Push bildirimleri, geçmiş günlere kaza işaretleme, Kuran ve kitap için sayfa sayısı, haftalık grup sıralaması, kandil ve dini günler. Kullanıcı ayrıca kendi revize listesini getirecek.
+Push bildirimleri, geçmiş günlere kaza işaretleme, okunan miktar özetleri ve hatim ilerleme çubuğu (miktarlar `stats.amt` ve `days.a` içinde zaten kaydediliyor), haftalık grup sıralaması, kandil ve dini günler. Kullanıcı ayrıca kendi revize listesini getirecek.
