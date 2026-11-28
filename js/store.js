@@ -74,6 +74,7 @@ export class LocalAdapter {
   notify() { this.persist(); for (const w of this.watchers) w(); }
   reset() { this.db = {}; this.persist(); }
   async onAuth(cb) { cb({ uid: this.uid, email: 'demo@vakit.app' }); }
+  async pushToken() { return null; } // demo modunda bildirim yok
   async signOut() { this.reset(); location.reload(); }
   async getDoc(p) { return this.db[p] ? structuredClone(this.db[p]) : null; }
   async setDoc(p, data, merge = true) {
@@ -146,6 +147,14 @@ export class FirebaseAdapter {
     }
   }
   signOut() { return this.A.signOut(this.auth); }
+  // Bildirimler (Firebase Cloud Messaging): bu cihazın bildirim adresini (jeton) alır.
+  async pushToken(vapidKey, swReg) {
+    const M = this.M || (this.M = await import(FB + 'firebase-messaging.js'));
+    if (!(await M.isSupported())) return null;
+    this.msg ||= M.getMessaging(this.app);
+    return M.getToken(this.msg, { vapidKey, serviceWorkerRegistration: swReg });
+  }
+  async pushDelete() { if (this.msg) await this.M.deleteToken(this.msg).catch(() => {}); }
   ref(p) { return this.F.doc(this.fs, p); }
   q(col, q = {}) {
     const F = this.F;

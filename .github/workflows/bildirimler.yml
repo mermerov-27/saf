@@ -1,0 +1,41 @@
+# Saf bildirim nöbetçisi: 10 dakikada bir çalışır, kime bildirim gideceğine karar verip gönderir.
+# Gerekli gizli ayar: Settings → Secrets and variables → Actions → FIREBASE_SERVICE_ACCOUNT (Firebase hizmet hesabı JSON'u).
+# Not: GitHub zamanlanmış çalışmaları birkaç dakika geciktirebilir; depo 60 gün hiç değişmezse zamanlama durur.
+name: Bildirimler
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Sadece dene (bildirim gönderme)'
+        type: boolean
+        default: true
+
+concurrency:
+  group: bildirimler
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Europe/Istanbul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: notifier/package-lock.json
+      - run: npm ci --omit=dev --no-audit --no-fund
+        working-directory: notifier
+      - run: node notifier/index.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}

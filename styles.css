@@ -431,3 +431,26 @@ button.lvl-card { display: block; width: calc(100% - 28px); text-align: left; co
 .jnames { font-size: .75rem; color: var(--ink2); margin-top: 3px; }
 .jhow .setrow { padding: 11px 14px; }
 .jhow b { color: var(--z6); }
+
+/* ---------- BİLDİRİMLER */
+.ncard { padding: 14px 16px; border-radius: 18px; background: var(--card); border: 1.5px solid var(--line); margin-bottom: 6px; }
+.ncard > b { display: block; font-size: 1.05rem; }
+.ncard p { margin: 6px 0 10px; color: var(--ink2); }
+.ncard ol { margin: 6px 0 8px; padding-left: 20px; color: var(--ink2); }
+.ncard ol li { margin: 4px 0; }
+.ncard.ok { border-color: var(--z4); background: #EAF4EC; }
+.ncard.ok > b { color: var(--z8); }
+.ncard.warn { border-color: var(--gold); background: #FBF1D6; }
+.nrow { padding: 12px 14px; }
+.nrow .nem { font-size: 1.3rem; width: 28px; flex: none; text-align: center; }
+.nrow .ntx { flex: 1; min-width: 0; }
+.nrow .ntx b, .nrow .ntx .small { display: block; }
+.quiet { display: flex; align-items: center; gap: 6px; flex: none; }
+.quiet select { padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); }
+.pushask { display: flex; gap: 12px; margin: 16px 14px 0; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, var(--z8), var(--z6)); color: #FBF7EC; box-shadow: 0 6px 18px rgba(14,77,60,.22); }
+.pushask .pa-em { font-size: 1.7rem; width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.pushask b { display: block; font-family: var(--f-display); font-size: 1.15rem; }
+.pushask .small { display: block; opacity: .85; margin-top: 2px; }
+.pa-btns { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.pa-btns .btn { background: var(--gold); color: var(--z9); padding: 9px 16px; }
+.pa-btns .link { color: #FBF7EC; opacity: .8; }

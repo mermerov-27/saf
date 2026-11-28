@@ -7,3 +7,6 @@ export const firebaseConfig = {
   messagingSenderId: '995293078975',
   appId: '1:995293078975:web:d9ce6b879d35ca1657ed0a',
 };
+
+// Bildirimler için Web Push anahtarı (herkese açık). Firebase Console → Proje ayarları → Cloud Messaging → Web Push sertifikaları.
+export const vapidKey = '';

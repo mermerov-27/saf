@@ -1,0 +1,9 @@
+{
+  "name": "saf-notifier",
+  "private": true,
+  "type": "module",
+  "description": "Saf bildirim nöbetçisi (GitHub Actions)",
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

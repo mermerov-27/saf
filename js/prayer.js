@@ -159,17 +159,22 @@ export function timesFor(date, loc, onUpdate) {
 }
 
 // "Namaz günü": imsaktan önce isek, hâlâ dünün yatsısı vaktindeyiz.
-export function prayerDayInfo(loc, now = new Date(), onUpdate) {
+export function prayerDayInfo(loc, now = new Date(), onUpdate, tf = timesFor) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let t = timesFor(today, loc, onUpdate);
+  let t = tf(today, loc, onUpdate);
   let day = today;
   if (now < t.imsak) {
     day = addDays(today, -1);
-    t = timesFor(day, loc, onUpdate);
+    t = tf(day, loc, onUpdate);
   }
-  const next = timesFor(addDays(day, 1), loc, onUpdate);
+  const next = tf(addDays(day, 1), loc, onUpdate);
   t = { ...t, imsakNext: next.imsak };
   return { day: ymd(day), date: day, times: t };
+}
+
+// Sadece hesapla (ağ ve önbellek yok): bildirim sunucusu kullanır. Saat dilimi Türkiye (TZ=Europe/Istanbul).
+export function localDayInfo(loc, now = new Date()) {
+  return prayerDayInfo(loc, now, null, (d, l) => computeLocal(d, l?.lat ?? 41.01, l?.lng ?? 28.98, 3));
 }
 
 export function prayerWindow(p, times) {

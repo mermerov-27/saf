@@ -87,3 +87,20 @@ export const EVENT_TYPES = [
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 export const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 export const DOW = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
+// Bildirim türleri. def: varsayılan olarak açık mı. Sunucu (notifier/) da bu listeyi kullanır.
+export const NOTIF_TYPES = [
+  { id: 'vakit', grp: 'Namaz', em: '🕌', name: 'Vakit çıkmadan uyarı', desc: 'Namazı işaretlemediysen, vaktin çıkmasına yaklaşık 45 dk kala', def: true },
+  { id: 'girdi', grp: 'Namaz', em: '🌅', name: 'Vakit girdi', desc: 'Her namaz vakti girdiğinde' },
+  { id: 'seri', grp: 'Namaz', em: '🔥', name: 'Seri tehlikede', desc: 'Akşam, günün vakitleri eksikse ve serin bozulmak üzereyse' },
+  { id: 'nudge', grp: 'Cemaat', em: '🔔', name: 'Aile hatırlatmaları', desc: 'Biri sana "Hatırlat" mesajı gönderdiğinde' },
+  { id: 'cemaat', grp: 'Cemaat', em: '🤲', name: 'Cemaat haberleri', desc: 'Cemaatinden biri 5 vaktin tamamını kıldığında' },
+  { id: 'etkinlik', grp: 'Cemaat', em: '📅', name: 'Etkinlik hatırlatması', desc: 'Takvimdeki etkinlikten 1 saat önce' },
+  { id: 'gorev', grp: 'Gelişim', em: '📖', name: 'Akşam yan görev özeti', desc: 'Saat 21:00 civarı, tamamlanmamış görevler için tek bildirim' },
+  { id: 'rozet', grp: 'Gelişim', em: '🏅', name: 'Rozete az kaldı', desc: 'Bir rozete tek adım kaldığında' },
+  { id: 'hafta', grp: 'Gelişim', em: '📊', name: 'Haftalık özet', desc: 'Pazar akşamı haftanın özeti' },
+  { id: 'cuma', grp: 'Özel günler', em: '🕋', name: 'Cuma hatırlatması', desc: 'Cuma sabahı "Hayırlı cumalar"' },
+];
+export const NOTIF_DEFAULTS = Object.fromEntries(NOTIF_TYPES.map((t) => [t.id, !!t.def]));
+export const NOTIF_QUIET = { from: 23, to: 7 }; // sessiz saatler (saat)
+export const NOTIF_DAILY_MAX = 6; // aile hatırlatmaları hariç günde en fazla

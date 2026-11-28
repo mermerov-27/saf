@@ -2,7 +2,7 @@ import { PRAYERS, CITIES, cityByName, prayerDayInfo, prayerWindow, currentPrayer
 import { sfx, buzz, unlockAudio, setSoundEnabled } from './sound.js';
 import { burst, confetti, floatText } from './fx.js';
 import { createStore } from './store.js';
-import { TASKS, STD_TASKS, LEGACY_TASKS, UNITS, QUICK, TASK_EMOJIS, MAX_CUSTOM, AVATARS, LEVELS, levelOf, XP, BADGES, OLD_BADGES, NUDGES, EVENT_TYPES, MONTHS, DAYS, DOW } from './data.js';
+import { TASKS, STD_TASKS, LEGACY_TASKS, UNITS, QUICK, TASK_EMOJIS, MAX_CUSTOM, AVATARS, LEVELS, levelOf, XP, BADGES, OLD_BADGES, NUDGES, EVENT_TYPES, MONTHS, DAYS, DOW, NOTIF_TYPES, NOTIF_DEFAULTS, NOTIF_QUIET, NOTIF_DAILY_MAX } from './data.js';
 import { seedDemo, startDemoLife } from './demo.js';
 
 // ================= yardımcılar
@@ -129,6 +129,7 @@ async function onMe(me) {
     S.booted = true;
     refreshInfo();
     watchAll();
+    loadPush();
     nav.hidden = false;
     scrollTo(0, 0);
     S.prevLevel = levelOf(me.xp).i;
@@ -149,13 +150,14 @@ async function onMe(me) {
   const st = streakOf(me);
   if (st > stat('bestStreak', me)) S.store.setDoc(`users/${S.uid}`, { stats: { bestStreak: st } });
   checkBadges(me);
+  syncPush();
   watchGroups();
   schedule();
 }
 
 function watchAll() {
   watchDays();
-  sub('inbox', () => S.store.watchCol(`users/${S.uid}/inbox`, { orderBy: ['at', 'desc'], limit: 40 }, (list) => {
+  sub('inbox', () => S.store.watchCol(`users/${S.uid}/inbox`, { orderBy: ['at', 'desc'], limit: 20 }, (list) => {
     const fresh = list.filter((m) => !m.read && m.at > S.seenInbox);
     if (fresh.length) {
       S.seenInbox = Math.max(...fresh.map((m) => m.at));
@@ -190,7 +192,7 @@ function watchGroups() {
       watchDays();
       schedule();
     }));
-    sub(`feed:${gid}`, () => S.store.watchCol(`groups/${gid}/feed`, { orderBy: ['at', 'desc'], limit: 50 }, (l) => { S.feed[gid] = l; schedule(); }));
+    sub(`feed:${gid}`, () => S.store.watchCol(`groups/${gid}/feed`, { orderBy: ['at', 'desc'], limit: 30 }, (l) => { S.feed[gid] = l; schedule(); }));
   }
   if (!S.selGroup || !gids.includes(S.selGroup)) S.selGroup = gids[0] || null;
   watchEvents();
@@ -327,6 +329,7 @@ function renderHome(scr, unread) {
             <span class="shine"></span>
           </button>`).join('')}
       </div>
+      <div id="pushAsk"></div>
       <div class="section">
         <div class="section-head"><h2>Yan görevler</h2><button class="link" id="editTasks">Düzenle</button></div>
         <div class="tasks" id="tasks">
@@ -339,6 +342,12 @@ function renderHome(scr, unread) {
     $('#tasks', scr).addEventListener('click', onTaskTap);
     $('#editTasks', scr).onclick = openTasksSheet;
     $('#inboxBtn', scr).onclick = openInbox;
+    $('#pushAsk', scr).onclick = (e) => {
+      const b = e.target.closest('[data-pa]');
+      if (!b) return;
+      if (b.dataset.pa === 'later') { ls.set('saf:pushAsk', Date.now()); sfx.tap(); schedule(); }
+      else openNotifSheet();
+    };
     $('#stripChips', scr).onclick = (e) => { if (e.target.closest('[data-journey]')) openJourney(); };
   }
   updateHome(unread);
@@ -414,6 +423,10 @@ function updateHome(unread = S.inbox.filter((m) => !m.read).length) {
   const lv = levelOf(S.me.xp);
   const sk = streakOf(S.me);
   $('#stripChips', scr).innerHTML = `<span class="pill fire">🔥 ${sk} gün seri</span><button class="pill gold" data-journey aria-label="Seviye yolculuğunu aç">${lv.em} ${esc(lv.name)} · ${fmtXp(S.me.xp)} XP ›</button>`;
+
+  const pa = pushAskHtml();
+  const pab = $('#pushAsk', scr);
+  if (pab.dataset.h !== pa) { pab.dataset.h = pa; pab.innerHTML = pa; }
 
   const tdone = day.t || {}, amts = day.a || {};
   const capLeft = XP.taskCap - taskXpToday(day);
@@ -877,6 +890,155 @@ function openJourney(focus = S.uid) {
   });
 }
 
+// ---------------- BİLDİRİMLER
+// Bu cihazın bildirim adresi (jeton) push/{uid}.devices altında durur; ayarlar push/{uid}.prefs ve .quiet.
+// Bildirimleri GitHub Actions'ta 10 dakikada bir çalışan notifier/index.mjs gönderir.
+function devId() {
+  let d = ls.get('saf:dev');
+  if (!d) { d = Math.random().toString(36).slice(2, 12); ls.set('saf:dev', d); }
+  return d;
+}
+function pushEnv() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  let state;
+  if (S.store.mode !== 'live') state = 'demo';
+  else if (ios && !standalone) state = 'ios-install';
+  else if (!supported) state = ios ? 'ios-old' : 'unsupported';
+  else if (Notification.permission === 'denied') state = 'denied';
+  else if (Notification.permission === 'granted' && S.push?.devices?.[devId()]) state = 'on';
+  else state = 'off';
+  return { ios, standalone, state };
+}
+const pushBase = () => ({ name: S.me.name, lat: S.me.lat || 41.01, lng: S.me.lng || 28.98, groups: S.me.groups || [] });
+
+// Açılışta bir kez okunur (1 okuma). İzin verilmiş cihazın jetonu tazelenir.
+async function loadPush() {
+  if (S.store.mode !== 'live') return;
+  S.push = (await S.store.getDoc(`push/${S.uid}`).catch(() => null)) || null;
+  S.pushLoaded = true;
+  if (S.push?.devices?.[devId()] && pushEnv().state === 'on') enablePush(true).catch((e) => console.warn('push', e));
+  else syncPush();
+  schedule();
+}
+// İsim, şehir ya da gruplar değiştiyse bildirim kaydını güncelle (sunucu bunları kullanır).
+function syncPush() {
+  if (!S.push || !S.me) return;
+  const b = pushBase();
+  if (S.push.name === b.name && S.push.lat === b.lat && S.push.lng === b.lng && JSON.stringify(S.push.groups || []) === JSON.stringify(b.groups)) return;
+  Object.assign(S.push, b);
+  S.store.setDoc(`push/${S.uid}`, b).catch(() => {});
+}
+async function enablePush(silent) {
+  const cfg = await import('./firebase-config.js');
+  if (!cfg.vapidKey) throw new Error('vapid');
+  if (!silent && (await Notification.requestPermission()) !== 'granted') return false;
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  const token = await S.store.pushToken(cfg.vapidKey, reg);
+  if (!token) throw new Error('token');
+  const id = devId();
+  const old = S.push?.devices?.[id];
+  if (silent && old?.t === token && Date.now() - (old.at || 0) < 7 * 864e5) { syncPush(); return true; }
+  const dev = { t: token, at: Date.now(), p: pushEnv().ios ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'web' };
+  const data = { ...pushBase(), devices: { [id]: dev } };
+  if (!S.push?.prefs) Object.assign(data, { prefs: { ...NOTIF_DEFAULTS }, quiet: { ...NOTIF_QUIET } });
+  await S.store.setDoc(`push/${S.uid}`, data);
+  S.push = { ...(S.push || {}), ...data, devices: { ...(S.push?.devices || {}), [id]: dev } };
+  return true;
+}
+async function disablePush() {
+  const id = devId();
+  await S.store.setDoc(`push/${S.uid}`, { devices: { [id]: ops.del() } });
+  if (S.push?.devices) delete S.push.devices[id];
+  S.store.pushDelete?.();
+}
+
+function openNotifSheet() {
+  const sh = sheet('<h2>Bildirimler</h2><div id="nbody"></div>');
+  const card = (cls, title, html) => `<div class="ncard ${cls}"><b>${title}</b>${html}</div>`;
+  const draw = () => {
+    const env = pushEnv();
+    const prefs = { ...NOTIF_DEFAULTS, ...(S.push?.prefs || {}) };
+    const quiet = { ...NOTIF_QUIET, ...(S.push?.quiet || {}) };
+    const head = {
+      demo: card('', '🧪 Demo modunda bildirim yok', '<p>Bildirimler gerçek hesapla giriş yapınca çalışır.</p>'),
+      'ios-install': card('warn', '📱 iPhone\'da önce ana ekrana ekle', `<p>iPhone'da bildirimler sadece ana ekrana eklenmiş uygulamada çalışır.</p>
+        <ol><li>Safari'de alttaki <b>Paylaş</b> düğmesine (yukarı oklu kare) dokun.</li><li><b>Ana Ekrana Ekle</b>'yi seç.</li><li>Ana ekrandaki <b>Saf</b> simgesinden aç ve buraya tekrar gel.</li></ol>
+        <p class="small muted">iOS 16.4 ya da daha yeni bir sürüm gerekir.</p>`),
+      'ios-old': card('warn', '⚠️ iOS sürümün eski', '<p>Bildirimler için iPhone\'unu iOS 16.4 ya da daha yeni bir sürüme güncelle (Ayarlar → Genel → Yazılım Güncelleme).</p>'),
+      unsupported: card('warn', '⚠️ Bu tarayıcı bildirim desteklemiyor', '<p>Android\'de Chrome ile açmayı dene.</p>'),
+      denied: card('warn', '🔕 Bildirim izni kapalı', '<p>Telefon bu site için bildirimleri engellemiş. Tarayıcının site ayarlarından bildirimlere izin verip uygulamayı yeniden aç.</p>'),
+      off: card('', '🔔 Bu cihazda bildirimler kapalı', `<p>Namazını işaretlemediysen vaktin çıkmasına yaklaşık 45 dakika kala hatırlatalım. Açtıktan sonra hangi bildirimleri alacağını seçebilirsin.</p>
+        <button class="btn block" data-act="on">Bildirimleri aç</button>`),
+      on: card('ok', '✓ Bu cihaz bildirim alıyor', `<div class="row2" style="margin-top:10px"><button class="btn ghost" data-act="test">Deneme bildirimi</button><button class="btn ghost" data-act="off">Bu cihazda kapat</button></div>`),
+    }[env.state];
+    const groups = [...new Set(NOTIF_TYPES.map((t) => t.grp))];
+    const hourOpts = (v) => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === v ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+    $('#nbody', sh).innerHTML = head + (S.push && env.state !== 'demo' ? `
+      ${groups.map((g) => `<h3 class="tgroup">${g}</h3><div class="settings flush">${NOTIF_TYPES.filter((t) => t.grp === g).map((t) => `
+        <button class="setrow nrow" data-pref="${t.id}"><span class="nem">${t.em}</span><span class="ntx"><b>${esc(t.name)}</b><span class="small muted">${esc(t.desc)}</span></span>
+        <span class="switch ${prefs[t.id] ? 'on' : ''}" role="switch" aria-checked="${!!prefs[t.id]}"></span></button>`).join('')}</div>`).join('')}
+      <h3 class="tgroup">Sessiz saatler</h3>
+      <div class="settings flush"><div class="setrow"><span>Bu saatler arasında bildirim gelmez</span>
+        <span class="quiet"><select id="qf" aria-label="Başlangıç">${hourOpts(quiet.from)}</select> – <select id="qt" aria-label="Bitiş">${hourOpts(quiet.to)}</select></span></div></div>
+      <p class="small muted" style="margin:10px 2px 0">Sabah namazı uyarısı, vakti güneş doğarken bittiği için sessiz saatlerde de gelir. Aile hatırlatmaları dışında günde en fazla ${NOTIF_DAILY_MAX} bildirim gelir. Bildirimler birkaç dakika gecikebilir.</p>` : '');
+    const qf = $('#qf', sh), qt = $('#qt', sh);
+    if (qf) qf.onchange = qt.onchange = () => {
+      const q = { from: +qf.value, to: +qt.value };
+      S.push.quiet = q;
+      S.store.setDoc(`push/${S.uid}`, { quiet: q }).catch(() => toast('Kaydedilemedi', '⚠️'));
+    };
+  };
+  draw();
+  sh.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-act]'), pf = e.target.closest('[data-pref]');
+    if (pf) {
+      const id = pf.dataset.pref;
+      const v = !({ ...NOTIF_DEFAULTS, ...(S.push.prefs || {}) })[id];
+      S.push.prefs = { ...(S.push.prefs || {}), [id]: v };
+      $('.switch', pf).classList.toggle('on', v);
+      $('.switch', pf).setAttribute('aria-checked', v);
+      sfx.tap();
+      S.store.setDoc(`push/${S.uid}`, { prefs: { [id]: v } }).catch(() => toast('Kaydedilemedi', '⚠️'));
+      return;
+    }
+    if (!a) return;
+    if (a.dataset.act === 'on') {
+      a.disabled = true; a.textContent = 'Açılıyor…';
+      try {
+        if (await enablePush(false)) { sfx.task(); toast('Bildirimler açıldı', '🔔'); }
+        else toast('Bildirim izni verilmedi', '🔕');
+      } catch (err) {
+        console.warn(err);
+        toast(err.message === 'vapid' ? 'Bildirim kurulumu henüz tamamlanmadı' : 'Bildirimler açılamadı, biraz sonra tekrar dene', '⚠️');
+      }
+      draw(); schedule();
+    } else if (a.dataset.act === 'test') {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('🕌 Öğle namazı', { body: 'Deneme: Kıldın mı? Vaktin çıkmasına 45 dk kaldı.', icon: 'icons/icon-192.png', tag: 'deneme' });
+      toast('Deneme bildirimi gösterildi', '🔔');
+    } else if (a.dataset.act === 'off') {
+      await disablePush().catch(() => {});
+      sfx.undo(); toast('Bu cihazda bildirimler kapatıldı', '🔕');
+      draw(); schedule();
+    }
+  });
+}
+
+// Bugün ekranında bir kez sorulur; "Sonra" denirse 7 gün sonra tekrar.
+function pushAskHtml() {
+  if (!S.pushLoaded) return '';
+  const st = pushEnv().state;
+  if (st !== 'off' && st !== 'ios-install') return '';
+  if (Date.now() - (+ls.get('saf:pushAsk') || 0) < 7 * 864e5) return '';
+  return `<div class="pushask"><span class="pa-em">🔔</span><div><b>Vakit çıkmadan seni uyaralım mı?</b>
+    <span class="small">${st === 'ios-install' ? 'iPhone\'da bildirim için önce uygulamayı ana ekrana eklemen gerekiyor. Nasıl yapılacağını gösterelim.' : 'Namazını işaretlemediysen vaktin çıkmasına 45 dk kala hatırlatırız.'}</span>
+    <div class="pa-btns"><button class="btn" data-pa="open">${st === 'ios-install' ? 'Nasıl yapılır?' : 'Bildirimleri aç'}</button><button class="link" data-pa="later">Sonra</button></div></div></div>`;
+}
+
 // ---------------- AKIŞ
 function post(id, data) {
   for (const gid of S.me.groups || []) S.store.setDoc(`groups/${gid}/feed/${id}`, { uid: S.uid, at: Date.now(), ...data }, false).catch(() => {});
@@ -1235,6 +1397,7 @@ function renderProfile(scr) {
       <button class="setrow" data-s="city"><span>Şehir (namaz vakitleri)</span><span class="sv">${esc(me.city || 'İstanbul')} ›</span></button>
       <button class="setrow" data-s="tasks"><span>Yan görevlerim</span><span class="sv">${activeTasks().map((k) => esc(taskCfg(k).em)).join(' ')} ›</span></button>
       <button class="setrow" data-s="groups"><span>Gruplarım</span><span class="sv">${(me.groups || []).length} grup ›</span></button>
+      <button class="setrow" data-s="notif"><span>Bildirimler</span><span class="sv">${S.store.mode !== 'live' ? 'Demo' : pushEnv().state === 'on' ? 'Açık' : 'Kapalı'} ›</span></button>
       <button class="setrow" data-s="sound"><span>Sesler</span><span class="switch ${me.sound !== false ? 'on' : ''}" role="switch" aria-checked="${me.sound !== false}"></span></button>
       <button class="setrow" data-s="install"><span>Telefonuna uygulama olarak ekle</span><span class="sv">›</span></button>
       <button class="setrow" data-s="out"><span style="color:var(--rose)">${S.store.mode === 'demo' ? 'Demo verilerini sıfırla' : 'Çıkış yap'}</span><span></span></button>
@@ -1259,6 +1422,7 @@ function renderProfile(scr) {
     else if (s === 'city') openCitySheet();
     else if (s === 'tasks') openTasksSheet();
     else if (s === 'groups') openGroupsSheet();
+    else if (s === 'notif') openNotifSheet();
     else if (s === 'sound') { const v = me.sound === false; setSoundEnabled(v); S.store.setDoc(`users/${S.uid}`, { sound: v }); if (v) sfx.prayer(); }
     else if (s === 'install') openInstallSheet();
     else if (s === 'out') confirmSheet(S.store.mode === 'demo' ? 'Demo verileri silinip baştan başlansın mı?' : 'Çıkış yapılsın mı?', S.store.mode === 'demo' ? 'Sıfırla' : 'Çıkış yap', () => S.store.signOut());

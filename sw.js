@@ -1,5 +1,5 @@
 // Uygulama dosyalarını önbelleğe alır: internet zayıfken de açılır.
-const CACHE = 'saf-v5';
+const CACHE = 'saf-v6';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/prayer.js', 'js/sound.js', 'js/fx.js', 'js/store.js', 'js/data.js', 'js/demo.js', 'js/firebase-config.js',
@@ -22,4 +22,30 @@ self.addEventListener('fetch', (e) => {
       return r;
     }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
   );
+});
+
+// ---- Bildirimler: sunucudan (Firebase Cloud Messaging) gelen mesajı göster.
+self.addEventListener('push', (e) => {
+  let j = {};
+  try { j = e.data ? e.data.json() : {}; } catch { j = { data: { body: e.data && e.data.text() } }; }
+  const d = { ...(j.notification || {}), ...(j.data || {}) };
+  const title = d.title || 'Saf';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || './' },
+  }));
+});
+
+// Bildirime dokununca: uygulama açıksa öne getir, değilse aç.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+    return self.clients.openWindow(url);
+  }));
 });

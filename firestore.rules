@@ -23,6 +23,12 @@ service cloud.firestore {
       }
     }
 
+    // Bildirim kaydı (cihaz jetonları, bildirim ayarları): sadece sahibi okur ve yazar.
+    // Bildirim sunucusu (GitHub Actions) yönetici anahtarıyla eriştiği için bu kurala takılmaz.
+    match /push/{uid} {
+      allow read, write: if isMe(uid);
+    }
+
     // Gruplar: davet koduyla bulunabilmesi için okunabilir;
     // üye olmayan biri yalnızca "members" listesine kendini ekleyebilir
     match /groups/{gid} {
