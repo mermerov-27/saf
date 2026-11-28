@@ -1,0 +1,67 @@
+# Saf: Birlikte, vaktinde
+
+Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulaması. Strava tarzında bir "ibadet sosyal medyası". Ana amaç 5 vakit namaz takibi. Kuran, kitap, spor gibi yan görevler isteğe bağlı.
+
+## Kullanıcıyla çalışma kuralları
+- Kullanıcı (Ömer) **kod bilmiyor**. Her şeyi **Türkçe**, sade ve adım adım anlat. Teknik terim kullanırsan ne anlama geldiğini söyle.
+- Proje talimatı: "Adım adım düşün, takıldığın yerde bana sor ve önerilerini göster."
+- Büyük ya da geri alınması zor kararlarda önce seçenekleri ve önerini sun, onay al.
+- Kullanıcının gerçek verisine (Firestore'daki namaz kayıtları) test için dokunma. Gerekirse yan görev gibi geri alınabilen şeylerle test et.
+- Görsel kalite ve "işaretleme hissi" çok önemli. Kullanıcı, namazını kılan kişinin uygulamaya girip işaretlemek için can atmasını istiyor: ses, animasyon, rozet, kutlama.
+
+## Canlı ortam
+- **Adres:** https://mermerov-27.github.io/saf/
+- **Yayın:** GitHub Pages, `main` dalının kök klasöründen. Derleme adımı yok: düz HTML, CSS ve JS (ES modülleri). `main`'e gönderilen her değişiklik 1-2 dakikada yayına girer.
+- **Firebase projesi:** `saf-uygulama-56f77` (Spark, ücretsiz plan).
+  - Authentication: e-posta/şifre ve Google açık.
+  - Yetkili alan adları: mermerov-27.github.io (eski saf-ailem.netlify.app de listede duruyor).
+  - Firestore: konum eur3, kurallar `firestore.rules` dosyasında. Kurallar konsola **elle** yapıştırılarak yayınlanır; bu dosyayı değiştirirsen kullanıcıya Firebase Console → Firestore → Rules'a yapıştırmasını söyle.
+- **Netlify kullanılmıyor:** Kullanıcının internet bağlantısı `*.netlify.app` adreslerinin hiçbirine ulaşamıyor (muhtemelen sağlayıcı engeli). `*.github.io` ve `*.web.app` adresleri açılıyor. Bu yüzden barındırma GitHub Pages'e taşındı.
+- **İlk grup:** "Ailem", davet kodu `2BF2JV`. Uygulama henüz kimseyle paylaşılmadı; kullanıcı önce revizeler yapmak istiyor.
+
+## Dosyalar
+- `index.html`: Kabuk sayfa. Alt menü ve SVG gradient tanımları burada.
+- `styles.css`: Tüm görünüm. Renkler en üstteki `:root` değişkenlerinde.
+- `js/app.js`: Ana uygulama. Ekranlar (Bugün, Cemaat, Takvim, Rozetler), işaretleme, kutlamalar, giriş ve ilk kurulum ekranları.
+- `js/prayer.js`: Namaz vakitleri.
+  - 81 il koordinatı burada.
+  - Diyanet yöntemi: imsak 18°, yatsı 17°, temkin (güneş -7, öğle +5, ikindi +4, akşam +7 dk).
+  - İnternet varsa aladhan.com (method 13) ile düzeltir ve önbelleğe alır.
+  - "Namaz günü" kuralı: imsaktan önce isek hâlâ dünün yatsısı geçerli.
+- `js/store.js`: Veri katmanı. `LocalAdapter` demo modu (localStorage), `FirebaseAdapter` canlı mod (Firebase JS SDK 10.12.2, gstatic CDN'den). Ayar varsa canlı moda geçer. Firebase yüklenemezse demoya **düşmez**, hata ekranı gösterir.
+- `js/firebase-config.js`: Firebase web ayarları (herkese açık olması normal).
+- `js/data.js`: Yan görevler, avatarlar, seviyeler, XP değerleri, 16 rozet, hatırlatma mesajları, etkinlik türleri, Türkçe ay ve gün adları.
+- `js/sound.js`: Tüm sesler Web Audio ile cihazda üretilir (ses dosyası yok). Ayrıca titreşim.
+- `js/fx.js`: Altın sekiz köşeli yıldız parçacıkları, konfeti, "+10 XP" yazısı.
+- `js/demo.js`: Demo modu için örnek aile verisi. Canlıda kullanılmıyor.
+- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v3`).
+- `manifest.webmanifest`, `icons/`: Ana ekrana ekleme (PWA).
+- `firestore.rules`: Firestore güvenlik kuralları (konsoldakinin kopyası).
+- Firebase kurulum rehberi ve proje kararları claude.ai'daki "RUTİN UYGULAMASI" projesinde de duruyor.
+
+## Veri modeli (Firestore)
+- `users/{uid}`: name, avatar, city, lat, lng, tasks[], groups[], xp, stats{prayers, onTime, sabahOnTime, fullDays, bestStreak, kudos, nudges, kuran, kitap, …}, fullDates{YYYY-MM-DD: true}, badges{id: ms}, sound.
+- `users/{uid}/days/{YYYY-MM-DD}`: date, p{sabah|ogle|ikindi|aksam|yatsi: {s: 'v'|'k', t: ms}}, t{taskKey: true}, count, full.
+- `users/{uid}/inbox/{id}`: from, msg, at, read (hatırlatmalar).
+- `groups/{gid}`: name, code (6 harf), owner, members[], at.
+- `groups/{gid}/feed/{id}`: uid, at, type (prayer|full|task|badge|level|event|join), key, s, day, r{uid: true} ("Kabul olsun" tepkileri). Kimlikler sabit: `${uid}_${day}_${key}`, `${uid}_ev_${eventId}` …
+- `groups/{gid}/events/{id}`: title, date, time, em, note, by, at.
+- Bileşik indeks gerektiren sorgu kullanılmıyor; öyle kalmalı.
+
+## Oyunlaştırma
+- **XP:** vaktinde 10, kaza 5, tam gün +25, yan görev 5.
+- **Seviyeler:** Tohum → Filiz (100) → Fidan (300) → Genç ağaç (700) → Ağaç (1500) → Ulu ağaç (3000) → Çınar (6000).
+- **Seri:** Üst üste 5 vakit tamamlanan günler.
+- **Vakit kuralları:** Vakti girmemiş namaz işaretlenemez. Vakit içinde işaretlenirse "vaktinde", sonra işaretlenirse "kaza" sayılır. Sabahın vakti güneşte biter.
+
+## Tasarım
+- **Renkler:** zümrüt yeşili (#0E4D3C, #17805F), krem parşömen (#F5EFDF), tezhip altını (#C9A14A), kaza için kehribar (#D08A2E).
+- **Yazı tipleri:** Alegreya (başlıklar), Alegreya Sans (arayüz), Amiri (Arapça vakit adları).
+- **Bugün ekranı:** Günün saatine göre renk değiştiren gökyüzü ve krem cami silueti. Vakitler mihrap kemeri şeklinde; işaretlenince altınla dolar ve içinde 8 köşeli yıldız belirir.
+
+## Test
+- Yerelde: `python3 -m http.server` ile aç. `js/firebase-config.js` null yapılırsa demo moduyla Firebase olmadan denenebilir. Bunu canlıya gönderme!
+- Mobil görünüm için 390×844 ekran boyutunda kontrol et.
+
+## Sonraki revizyon fikirleri
+Push bildirimleri, geçmiş günlere kaza işaretleme, Kuran ve kitap için sayfa sayısı, haftalık grup sıralaması, kandil ve dini günler. Kullanıcı ayrıca kendi revize listesini getirecek.
