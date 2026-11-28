@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function member(gid) {
+      return signedIn() && request.auth.uid in get(/databases/$(db)/documents/groups/$(gid)).data.members;
+    }
+
+    // Kullanıcı profili ve günlük kayıtlar: herkes (giriş yapmış) görür, sadece sahibi yazar
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid);
+
+      match /days/{day} {
+        allow read: if signedIn();
+        allow write: if isMe(uid);
+      }
+      // Hatırlatma kutusu: sadece sahibi okur; başkaları kendi adına mesaj bırakabilir
+      match /inbox/{msg} {
+        allow read, update, delete: if isMe(uid);
+        allow create: if signedIn() && request.resource.data.from == request.auth.uid;
+      }
+    }
+
+    // Gruplar: davet koduyla bulunabilmesi için okunabilir;
+    // üye olmayan biri yalnızca "members" listesine kendini ekleyebilir
+    match /groups/{gid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow update: if member(gid) || (
+        signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.hasAll(resource.data.members)
+      );
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      match /feed/{item} {
+        allow read: if member(gid);
+        allow create: if member(gid) && request.resource.data.uid == request.auth.uid;
+        allow update: if member(gid);
+        allow delete: if member(gid) && resource.data.uid == request.auth.uid;
+      }
+      match /events/{ev} {
+        allow read, create, update: if member(gid);
+        allow delete: if member(gid) && resource.data.by == request.auth.uid;
+      }
+    }
+  }
+}
