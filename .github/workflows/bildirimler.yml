@@ -5,7 +5,7 @@ name: Bildirimler
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+        - cron: '3-59/10 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
