@@ -9,4 +9,4 @@ export const firebaseConfig = {
 };
 
 // Bildirimler için Web Push anahtarı (herkese açık). Firebase Console → Proje ayarları → Cloud Messaging → Web Push sertifikaları.
-export const vapidKey = '';
+export const vapidKey = 'BOfvm7jzSTWEczIM9bGoe3G5QbY6xEUHRVEOhZ25FOxB28cWh1IYcFQpIy7Yy3-SkvW7_imyQVQvV-hvoUCXhTo';

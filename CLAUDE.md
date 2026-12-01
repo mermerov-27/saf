@@ -34,7 +34,7 @@ Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulam
 - `js/sound.js`: Tüm sesler Web Audio ile cihazda üretilir (ses dosyası yok). Ayrıca titreşim.
 - `js/fx.js`: Altın sekiz köşeli yıldız parçacıkları, konfeti, "+10 XP" yazısı.
 - `js/demo.js`: Demo modu için örnek aile verisi. Canlıda kullanılmıyor.
-- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v6`). Bildirimleri gösteren `push` ve `notificationclick` olayları da burada.
+- `sw.js`: Service worker (çevrimdışı açılış). **Dosya değiştirdiğinde `CACHE` sürümünü artır** (şu an `saf-v7`). Bildirimleri gösteren `push` ve `notificationclick` olayları da burada.
 - `manifest.webmanifest`, `icons/`: Ana ekrana ekleme (PWA).
 - `firestore.rules`: Firestore güvenlik kuralları (konsoldakinin kopyası).
 - `notifier/`: Bildirim nöbetçisi (Node, firebase-admin). `plan.mjs` kime hangi bildirimin gideceğine karar verir (veritabanına dokunmaz, sahte veriyle test edilebilir), `index.mjs` okur, gönderir, kaydeder. `js/prayer.js` ve `js/data.js` dosyalarını doğrudan kullanır.
@@ -62,7 +62,7 @@ Aile ve arkadaşların birbirini motive ettiği bir namaz ve rutin takip uygulam
 ## Bildirimler
 - **Altyapı:** Firebase Cloud Messaging (ücretsiz) + GitHub Actions nöbetçisi (ücretsiz, Spark planında Cloud Functions olmadığı için). Zamanlama 5-15 dk kayabilir. Depo 60 gün değişmezse GitHub zamanlamayı durdurur.
 - **Gizli anahtar:** `FIREBASE_SERVICE_ACCOUNT` GitHub Secrets'ta durur. Asla depoya ya da sohbete yazılmaz. Yoksa nöbetçi sessizce çıkar.
-- **Web Push anahtarı:** `js/firebase-config.js` → `vapidKey` (herkese açık). Boşsa "Bildirimleri aç" düğmesi "kurulum tamamlanmadı" der.
+- **Web Push anahtarı:** `js/firebase-config.js` → `vapidKey` (herkese açık, eklendi). Boşsa "Bildirimleri aç" düğmesi "kurulum tamamlanmadı" der.
 - **Türler** (`NOTIF_TYPES`, data.js): Varsayılan açık olan sadece "Vakit çıkmadan uyarı". Diğerleri (vakit girdi, seri tehlikede, aile hatırlatmaları, cemaat haberleri, etkinlik, akşam görev özeti, rozete az kaldı, haftalık özet, cuma) kullanıcı açarsa çalışır.
 - **Kurallar:** Vakit uyarısı sadece işaretlenmemiş namaza, vaktin çıkmasına ~50-12 dk kala gider. Yatsı uyarısı 21:30'dan önce gitmez. Sessiz saatler varsayılan 23-07, sabah uyarısı hariç. Aile hatırlatmaları dışında günde en fazla 6 bildirim.
 - **iPhone:** Sadece iOS 16.4+ ve ana ekrana eklenmiş uygulamada çalışır; uygulama bunu algılayıp yönlendirir.
